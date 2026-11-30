@@ -13,6 +13,8 @@ type ConfirmModalProps = {
   message: string;
   confirmLabel: string;
   cancelLabel?: string;
+  // 삭제처럼 되돌릴 수 없는 동작
+  destructive?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 };
@@ -23,6 +25,7 @@ export function ConfirmModal({
   message,
   confirmLabel,
   cancelLabel = '취소',
+  destructive = false,
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
@@ -57,13 +60,18 @@ export function ConfirmModal({
             <Pressable
               style={({ pressed }) => [
                 styles.button,
-                styles.confirm,
-                pressed && styles.confirmPressed,
+                destructive ? styles.destructive : styles.confirm,
+                pressed && !destructive && styles.confirmPressed,
+                pressed && destructive && styles.pressedOpacity,
               ]}
               onPress={onConfirm}
               accessibilityRole="button"
             >
-              <Text style={[styles.label, styles.confirmLabel]}>{confirmLabel}</Text>
+              <Text
+                style={[styles.label, destructive ? styles.destructiveLabel : styles.confirmLabel]}
+              >
+                {confirmLabel}
+              </Text>
             </Pressable>
           </View>
         </View>
@@ -147,5 +155,18 @@ const styles = StyleSheet.create({
 
   confirmLabel: {
     color: button.primary.text.default,
+  },
+
+  destructive: {
+    backgroundColor: button.destructive.background.default,
+  },
+
+  // 토큰에 destructive pressed 색이 없어 투명도로 피드백
+  pressedOpacity: {
+    opacity: 0.7,
+  },
+
+  destructiveLabel: {
+    color: button.destructive.text.destructive,
   },
 });

@@ -13,6 +13,8 @@ export type MyRecord = RecordDraft & {
   id: string;
   mode: MusicDetailMode;
   musicId: string;
+  // 최초 작성일. 수정해도 유지
+  createdAt: string;
 };
 
 // 기본은 전체 공개, "나만 보기"는 선택 시에만 체크
@@ -27,6 +29,7 @@ const DEMO_RECORDS: MyRecord[] = [
     rating: 4,
     comment: '열심히 해야 될때 이 노래 도움이 됐지,,,',
     isPrivate: true,
+    createdAt: '2026.09.03',
   },
   {
     id: '2',
@@ -35,6 +38,17 @@ const DEMO_RECORDS: MyRecord[] = [
     rating: 3.5,
     comment: '',
     isPrivate: false,
+    createdAt: '2026.09.03',
+  },
+  {
+    id: '3',
+    mode: 'track',
+    musicId: '1',
+    rating: 5,
+    comment:
+      '일본 여행하면서 정말 많이 들었던 노래.\n\n낯선 거리에서 이 노래를 들을 때마다 괜히\n마음이 더 몽글해졌던 것 같아.\n\n지금도 이 노래를 들으면 그때가 바로 떠오른다.',
+    isPrivate: false,
+    createdAt: '2026.09.03',
   },
 ];
 

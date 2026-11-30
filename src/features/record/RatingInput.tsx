@@ -19,15 +19,26 @@ export function ratingAt(x: number) {
   return Math.min(STAR_COUNT, Math.max(STEP, value));
 }
 
-function Star({ fill }: { fill: number }) {
+function Star({ fill, size }: { fill: number; size: number }) {
   return (
-    <View style={styles.star}>
-      <StarIcon size={STAR_SIZE} filled={fill === 1} />
+    <View style={{ width: size, height: size }}>
+      <StarIcon size={size} filled={fill === 1} />
       {fill === STEP && (
-        <View style={styles.half}>
-          <StarIcon size={STAR_SIZE} filled />
+        <View style={[styles.half, { width: size / 2, height: size }]}>
+          <StarIcon size={size} filled />
         </View>
       )}
+    </View>
+  );
+}
+
+// 0.5 단위 별점 표시 (입력 없음)
+export function RatingStars({ value, size, gap }: { value: number; size: number; gap: number }) {
+  return (
+    <View style={[styles.stars, { gap }]}>
+      {Array.from({ length: STAR_COUNT }, (_, index) => (
+        <Star key={index} size={size} fill={Math.min(1, Math.max(0, value - index))} />
+      ))}
     </View>
   );
 }
@@ -74,10 +85,8 @@ export function RatingInput({ value, onChange }: RatingInputProps) {
         onChange(Math.min(STAR_COUNT, Math.max(0, value + delta)));
       }}
     >
-      <View style={styles.stars} pointerEvents="none">
-        {Array.from({ length: STAR_COUNT }, (_, index) => (
-          <Star key={index} fill={Math.min(1, Math.max(0, value - index))} />
-        ))}
+      <View pointerEvents="none">
+        <RatingStars value={value} size={STAR_SIZE} gap={STAR_GAP} />
       </View>
     </View>
   );
@@ -90,20 +99,12 @@ const styles = StyleSheet.create({
 
   stars: {
     flexDirection: 'row',
-    gap: STAR_GAP,
-  },
-
-  star: {
-    width: STAR_SIZE,
-    height: STAR_SIZE,
   },
 
   half: {
     position: 'absolute',
     top: 0,
     left: 0,
-    width: STAR_SIZE / 2,
-    height: STAR_SIZE,
     overflow: 'hidden',
   },
 });
