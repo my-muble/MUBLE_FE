@@ -1,5 +1,13 @@
-import { PlaceholderScreen } from '@/components/common/PlaceholderScreen';
+import { Redirect, useLocalSearchParams } from 'expo-router';
+
+import OtherRecordDetailScreen from '@/features/record/OtherRecordDetailScreen';
+import { getPublicRecord } from '@/features/record/recordData';
 
 export default function Screen() {
-  return <PlaceholderScreen title="공개 기록 상세" description="다른 사용자의 공개 기록" />;
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const record = getPublicRecord(id);
+
+  if (!record) return <Redirect href="/(tabs)" />;
+
+  return <OtherRecordDetailScreen key={id} record={record} />;
 }

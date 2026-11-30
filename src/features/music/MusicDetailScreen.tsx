@@ -9,8 +9,8 @@ import {
   ChevronLeftIcon,
   ChevronRightSmIcon,
   LyricsIcon,
-  StarIcon,
 } from '@/components/common/icons';
+import { RatingStars } from '@/features/record/RatingInput';
 import {
   componentTokens,
   primitiveTokens,
@@ -168,17 +168,15 @@ function TrackSection({ detail }: { detail: MusicDetail }) {
   );
 }
 
-function Rating({ value }: { value: number }) {
-  return (
-    <View style={styles.rating}>
-      {Array.from({ length: 5 }, (_, index) => (
-        <StarIcon key={index} size={10} filled={index < value} />
-      ))}
-    </View>
-  );
+export function RecordDivider() {
+  return <View style={styles.divider} />;
 }
 
-function MyRecordItem({ record }: { record: MusicRecord }) {
+function Rating({ value }: { value: number }) {
+  return <RatingStars value={value} size={10} gap={1.667} />;
+}
+
+export function MyRecordItem({ record }: { record: MusicRecord }) {
   const tokens = recordTokens.myRecordItem.text;
 
   return (
@@ -192,19 +190,23 @@ function MyRecordItem({ record }: { record: MusicRecord }) {
   );
 }
 
-function Avatar({ source }: { source: OtherMusicRecord['profileImage'] }) {
+export function Avatar({
+  source,
+  size = AVATAR_SIZE,
+}: {
+  source: OtherMusicRecord['profileImage'];
+  size?: number;
+}) {
+  const sizeStyle = { width: size, height: size, borderRadius: size / 2 };
+
   return (
-    <View style={styles.avatar}>
-      {source ? (
-        <Image source={source} style={styles.avatarImage} />
-      ) : (
-        <AvatarIcon size={AVATAR_SIZE} />
-      )}
+    <View style={[styles.avatar, sizeStyle]}>
+      {source ? <Image source={source} style={sizeStyle} /> : <AvatarIcon size={size} />}
     </View>
   );
 }
 
-function OtherRecordItem({ record }: { record: OtherMusicRecord }) {
+export function OtherRecordItem({ record }: { record: OtherMusicRecord }) {
   const tokens = recordTokens.othersRecordItem.text;
 
   return (
@@ -242,7 +244,7 @@ function RecordSectionHeader({ title, count }: { title: string; count: number })
   );
 }
 
-function EmptyRecords() {
+export function EmptyRecords() {
   return <Text style={styles.emptyMessage}>아직 작성한 기록이 없어요.</Text>;
 }
 
@@ -528,12 +530,6 @@ const styles = StyleSheet.create({
     color: sectionHeader.text.default,
   },
 
-  rating: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 1.67,
-  },
-
   myRecord: {
     gap: unit[8],
     paddingHorizontal: unit[22],
@@ -560,18 +556,10 @@ const styles = StyleSheet.create({
   },
 
   avatar: {
-    width: AVATAR_SIZE,
-    height: AVATAR_SIZE,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    borderRadius: AVATAR_SIZE / 2,
     backgroundColor: primitiveTokens.color.neutral[200],
-  },
-
-  avatarImage: {
-    width: AVATAR_SIZE,
-    height: AVATAR_SIZE,
   },
 
   recordComment: {
