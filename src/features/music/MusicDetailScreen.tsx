@@ -35,7 +35,11 @@ const { sectionHeader, record: recordTokens } = componentTokens;
 
 const SCREEN_BACKGROUND = color.background.secondary;
 const TOP_BAR_HEIGHT = unit[64];
-const MAX_DISPLAY_COUNT = 300;
+// 기록 개수가 이 값 이상이면 `100+`로 축약
+const MAX_DISPLAY_COUNT = 100;
+// 섹션별 미리보기 최대 개수 (나머지는 전체보기에서)
+const MY_RECORD_PREVIEW_LIMIT = 3;
+const OTHER_RECORD_PREVIEW_LIMIT = 10;
 
 const ARTWORK_WIDTH = 243.58;
 const ARTWORK_HEIGHT = 175.89;
@@ -226,7 +230,7 @@ function RecordSectionHeader({ title, count }: { title: string; count: number })
       <View style={styles.sectionTitleGroup}>
         <Text style={styles.sectionTitle}>{title}</Text>
         <Text style={styles.sectionCount}>
-          {count > MAX_DISPLAY_COUNT ? `${MAX_DISPLAY_COUNT}+` : count}
+          {count >= MAX_DISPLAY_COUNT ? `${MAX_DISPLAY_COUNT}+` : count}
         </Text>
       </View>
 
@@ -266,7 +270,9 @@ export default function MusicDetailScreen({ mode }: { mode: MusicDetailMode }) {
         <View style={styles.area} />
         <RecordSectionHeader title="나의 기록" count={detail.myRecordCount} />
         {detail.myRecords.length > 0 ? (
-          detail.myRecords.map((record) => <MyRecordItem key={record.id} record={record} />)
+          detail.myRecords
+            .slice(0, MY_RECORD_PREVIEW_LIMIT)
+            .map((record) => <MyRecordItem key={record.id} record={record} />)
         ) : (
           <EmptyRecords />
         )}
@@ -274,7 +280,7 @@ export default function MusicDetailScreen({ mode }: { mode: MusicDetailMode }) {
         <View style={styles.area} />
         <RecordSectionHeader title="타인의 기록" count={detail.otherRecordCount} />
         {detail.otherRecords.length > 0 ? (
-          detail.otherRecords.map((record, index) => (
+          detail.otherRecords.slice(0, OTHER_RECORD_PREVIEW_LIMIT).map((record, index) => (
             <View key={record.id}>
               {index > 0 && <View style={styles.divider} />}
               <OtherRecordItem record={record} />
