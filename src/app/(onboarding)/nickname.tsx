@@ -107,8 +107,15 @@ export default function EditNicknameScreen() {
 
               <Pressable
                 style={styles.clearButton}
-                onPress={() => setNickname('')}
+                disabled={isSaving}
+                onPress={() => {
+                  if (saveInProgress.current) return;
+
+                  setNickname('');
+                  setErrorMessage('');
+                }}
                 accessibilityRole="button"
+                accessibilityState={{ disabled: isSaving }}
                 accessibilityLabel="입력한 닉네임 지우기"
               >
                 <Ionicons name="close-circle-outline" size={20} color={colors.gray[500]} />
