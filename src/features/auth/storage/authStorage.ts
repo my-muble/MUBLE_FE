@@ -21,10 +21,23 @@ export const authStorage = {
   },
 
   async setTokens(accessToken: string, refreshToken: string) {
-    await Promise.all([
-      SecureStore.setItemAsync(ACCESS_TOKEN_KEY, accessToken),
-      SecureStore.setItemAsync(REFRESH_TOKEN_KEY, refreshToken),
-    ]);
+    try {
+      await SecureStore.setItemAsync(ACCESS_TOKEN_KEY, accessToken);
+      await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, refreshToken);
+    } catch {
+      const cleanupResults = await Promise.allSettled([
+        SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY),
+        SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY),
+      ]);
+
+      const cleanupFailed = cleanupResults.some((result) => result.status === 'rejected');
+
+      if (cleanupFailed) {
+        throw new Error('로그인 정보 저장과 정리에 실패했어. 앱의 안전한 저장소 상태를 확인해 줘.');
+      }
+
+      throw new Error('로그인 정보를 저장하지 못했어. 다시 시도해 줘.');
+    }
   },
 
   async clearTokens() {

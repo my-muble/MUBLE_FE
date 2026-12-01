@@ -1,0 +1,141 @@
+import { env } from '@/constants/env';
+
+import type { AuthTokens, SocialProvider } from '../types';
+
+type LoginProvider = Exclude<SocialProvider, 'apple'>;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function getFailureMessage(value: unknown): string | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+
+  if (isNonEmptyString(value.message)) {
+    return value.message;
+  }
+
+  return null;
+}
+
+function parseAuthTokens(value: unknown): AuthTokens {
+  if (!isRecord(value)) {
+    throw new Error('로그인 서버 응답 형식이 올바르지 않아.');
+  }
+
+  if (value.success !== true || value.code !== 'SUCCESS') {
+    throw new Error(getFailureMessage(value) ?? '로그인에 실패했어.');
+  }
+
+  if (!isRecord(value.data)) {
+    throw new Error('로그인 결과에 사용자 정보가 없어.');
+  }
+
+  const { userId, accessToken, refreshToken, tokenType } = value.data;
+
+  if (
+    typeof userId !== 'number' ||
+    !Number.isSafeInteger(userId) ||
+    userId <= 0 ||
+    !isNonEmptyString(accessToken) ||
+    !isNonEmptyString(refreshToken) ||
+    tokenType !== 'Bearer'
+  ) {
+    throw new Error('로그인 결과에 필요한 인증 정보가 누락됐어.');
+  }
+
+  return {
+    accessToken,
+    refreshToken,
+  };
+}
+
+const REQUEST_TIMEOUT_MS = 10_000;
+
+async function requestJson(endpoint: string, options: RequestInit) {
+  const baseUrl = env.apiBaseUrl?.trim().replace(/\/+$/, '');
+
+  if (!baseUrl?.startsWith('https://')) {
+    throw new Error('서버 주소 설정을 확인해 주세요');
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  try {
+    let response: Response;
+    try {
+      response = await fetch(`${baseUrl}${endpoint}`, { ...options, signal: controller.signal });
+    } catch {
+      throw new Error('서버에 연결하지 못했습니다. 네트워크 연결을 확인해주세요');
+    }
+
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      throw new Error('서버에서 올바른 응답을 받지 못했습니다.');
+    }
+
+    return { response, body };
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error('서버 응답 시간이 초과되었습니다.');
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export async function requestSocialLogin(
+  provider: LoginProvider,
+  socialToken: string,
+): Promise<AuthTokens> {
+  const endpoint = provider === 'kakao' ? '/api/auth/login/kakao' : '/api/auth/login/google';
+  const requestBody =
+    provider === 'kakao' ? { accessToken: socialToken } : { idToken: socialToken };
+
+  const { response, body } = await requestJson(endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(requestBody),
+  });
+
+  if (__DEV__) {
+    console.debug(`[social-login] ${provider} backend HTTP ${response.status}`);
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      getFailureMessage(body) ?? `로그인 요청에 실패했습니다. (HTTP ${response.status})`,
+    );
+  }
+
+  return parseAuthTokens(body);
+}
+
+export async function requestMyNickname(accessToken: string): Promise<string | null> {
+  const { response, body } = await requestJson('/api/users/me', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+
+  if (!response.ok || !isRecord(body) || body.success !== true || !isRecord(body.data)) {
+    throw new Error(getFailureMessage(body) ?? '내 정보를 확인하지 못했습니다.');
+  }
+
+  const { nickname } = body.data;
+  if (nickname !== null && typeof nickname !== 'string') {
+    throw new Error('내 정보 응답 형식이 올바르지 않습니다.');
+  }
+
+  return nickname;
+}
