@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+
+import { useRef, useState } from 'react';
 
 import {
   Keyboard,
@@ -16,6 +17,8 @@ import {
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { requestNicknameUpdate } from '@/features/auth/api/socialLoginApi';
+
 import { colors, typography } from '@/styles';
 
 export default function EditNicknameScreen() {
@@ -23,20 +26,51 @@ export default function EditNicknameScreen() {
 
   const [nickname, setNickname] = useState('');
 
-  const normalizedNickname = nickname.trim();
-  const canContinue = normalizedNickname.length > 0;
+  const [isSaving, setIsSaving] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const saveInProgress = useRef(false);
 
-  const handleComplete = () => {
-    if (!canContinue) return;
+  const normalizedNickname = nickname.trim();
+
+  const isValidNickname = normalizedNickname.length >= 1 && normalizedNickname.length <= 50;
+
+  const canContinue = isValidNickname && !isSaving;
+
+  const validationMessage =
+    normalizedNickname.length > 50 ? '닉네임은 50자 이하로 입력해 주세요.' : '';
+
+  const handleComplete = async () => {
+    if (saveInProgress.current) return;
+
+    if (!isValidNickname) {
+      setErrorMessage('닉네임은 1자 이상 50자 이하로 입력해 주세요');
+      return;
+    }
+
+    saveInProgress.current = true;
+    setIsSaving(true);
+    setErrorMessage('');
 
     Keyboard.dismiss();
 
-    router.replace({
-      pathname: '/(onboarding)/complete',
-      params: {
-        nickname: normalizedNickname,
-      },
-    });
+    try {
+      const savedNickname = await requestNicknameUpdate(normalizedNickname);
+
+      router.replace({
+        pathname: '/(onboarding)/complete',
+        params: {
+          nickname: savedNickname,
+        },
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : '닉네임을 저장하지 못했습니다. 다시 시도해 주세요';
+
+      setErrorMessage(message);
+    } finally {
+      saveInProgress.current = false;
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -57,40 +91,58 @@ export default function EditNicknameScreen() {
               <TextInput
                 style={styles.input}
                 value={nickname}
-                onChangeText={setNickname}
+                onChangeText={(text) => {
+                  setNickname(text);
+                  setErrorMessage('');
+                }}
                 placeholder="이름을 입력하세요"
                 placeholderTextColor={colors.gray[300]}
                 autoCapitalize="none"
                 autoCorrect={false}
                 returnKeyType="done"
-                onSubmitEditing={handleComplete}
+                onSubmitEditing={() => void handleComplete()}
+                editable={!isSaving}
                 accessibilityLabel="닉네임 입력"
               />
 
               <Pressable
                 style={styles.clearButton}
-                onPress={() => setNickname('')}
+                disabled={isSaving}
+                onPress={() => {
+                  if (saveInProgress.current) return;
+
+                  setNickname('');
+                  setErrorMessage('');
+                }}
                 accessibilityRole="button"
+                accessibilityState={{ disabled: isSaving }}
                 accessibilityLabel="입력한 닉네임 지우기"
               >
                 <Ionicons name="close-circle-outline" size={20} color={colors.gray[500]} />
               </Pressable>
             </View>
+
+            {errorMessage || validationMessage ? (
+              <Text style={styles.errorText} accessibilityRole="alert">
+                {errorMessage || validationMessage}
+              </Text>
+            ) : null}
           </View>
         </View>
         <View style={[styles.footer, { paddingBottom: insets.bottom + 10 }]}>
           <Pressable
             disabled={!canContinue}
-            onPress={handleComplete}
+            onPress={() => void handleComplete()}
             style={({ pressed }) => [
               styles.completeButton,
               !canContinue && styles.disabledButton,
               pressed && styles.pressedButton,
             ]}
             accessibilityRole="button"
+            accessibilityState={{ disabled: !canContinue }}
           >
             <Text style={[styles.completeButtonText, !canContinue && styles.disabledButtonText]}>
-              완료
+              {isSaving ? '저장 중...' : '다음'}
             </Text>
           </Pressable>
         </View>
@@ -202,5 +254,13 @@ const styles = StyleSheet.create({
 
   disabledButtonText: {
     color: colors.gray[300],
+  },
+
+  errorText: {
+    ...typography.body2,
+    fontSize: 12,
+    lineHeight: 18,
+    color: '#D92D20',
+    marginTop: 8,
   },
 });

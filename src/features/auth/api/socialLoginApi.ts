@@ -1,5 +1,7 @@
 import { env } from '@/constants/env';
 
+import { authStorage } from '@/features/auth/storage/authStorage';
+
 import type { AuthTokens, SocialProvider } from '../types';
 
 type LoginProvider = Exclude<SocialProvider, 'apple'>;
@@ -138,4 +140,49 @@ export async function requestMyNickname(accessToken: string): Promise<string | n
   }
 
   return nickname;
+}
+
+export async function requestNicknameUpdate(rawNickname: string): Promise<string> {
+  const nickname = rawNickname.trim();
+
+  if (nickname.length < 1 || nickname.length > 50) {
+    throw new Error('닉네임은 1자 이상 50자 이하로 입력해 주세요.');
+  }
+
+  const accessToken = await authStorage.getAccessToken();
+
+  if (!accessToken?.trim()) {
+    throw new Error('로그인 정보가 없습니다. 다시 로그인해 주세요');
+  }
+
+  const { response, body } = await requestJson('/api/users/me/nickname', {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ nickname }),
+  });
+
+  if (!response.ok) {
+    throw new Error(
+      getFailureMessage(body) ?? `닉네임 저장에 실패했습니다. (HTTP${response.status})`,
+    );
+  }
+
+  if (!isRecord(body) || body.success !== true || body.code !== 'SUCCESS') {
+    throw new Error(getFailureMessage(body) ?? '닉네임 저장 응답이 올바르지 않습니다.');
+  }
+
+  if (!isRecord(body.data)) {
+    throw new Error('닉네임 저장 결과가 누락되었습니다.');
+  }
+
+  const savedNickname = body.data.nickname;
+
+  if (!isNonEmptyString(savedNickname) || savedNickname.length > 50) {
+    throw new Error('서버에서 유효한 닉네임을 반환하지 않았습니다.');
+  }
+
+  return savedNickname;
 }

@@ -33,10 +33,12 @@ export const authStorage = {
       const cleanupFailed = cleanupResults.some((result) => result.status === 'rejected');
 
       if (cleanupFailed) {
-        throw new Error('로그인 정보 저장과 정리에 실패했어. 앱의 안전한 저장소 상태를 확인해 줘.');
+        throw new Error(
+          '로그인 정보 저장과 정리에 실패했습니다. 앱의 안전한 저장소 상태를 확인해주세요.',
+        );
       }
 
-      throw new Error('로그인 정보를 저장하지 못했어. 다시 시도해 줘.');
+      throw new Error('로그인 정보를 저장하지 못했습니다. 재시도 해주세요.');
     }
   },
 
