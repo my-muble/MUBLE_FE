@@ -1,10 +1,12 @@
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
+import { useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { loginWithSocialProvider, type LoginProvider } from '@/features/auth/services/socialLogin';
 import { colors, typography } from '@/styles';
 
 const MUBLE_MARK = require('../../assets/auth/muble-mark.png');
@@ -16,12 +18,15 @@ type SocialLoginButtonProps = {
   label: string;
   icon: number;
   onPress: () => void;
+  disabled?: boolean;
 };
 
-function SocialLoginButton({ label, icon, onPress }: SocialLoginButtonProps) {
+function SocialLoginButton({ label, icon, onPress, disabled }: SocialLoginButtonProps) {
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
+      accessibilityState={{ disabled }}
       style={({ pressed }) => [styles.socialButton, pressed && styles.socialButtonPressed]}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -36,10 +41,29 @@ function SocialLoginButton({ label, icon, onPress }: SocialLoginButtonProps) {
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
 
-  // UI 테스트용 임시 이동
-  // 실제 소셜 로그인 API 연동 시 교체
-  const handleMockLogin = () => {
-    router.replace('/(onboarding)/nickname');
+  const loginInProgress = useRef(false);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [loginError, setLoginError] = useState('');
+
+  const handleLogin = async (provider: LoginProvider) => {
+    if (loginInProgress.current) {
+      return;
+    }
+
+    loginInProgress.current = true;
+    setIsLoggingIn(true);
+    setLoginError('');
+
+    try {
+      if (await loginWithSocialProvider(provider)) {
+        router.replace('/(onboarding)/nickname');
+      }
+    } catch {
+      setLoginError('로그인을 완료하지 못했어요.\n앱 설정을 확인하거나 다시 시도해 주세요.');
+    } finally {
+      loginInProgress.current = false;
+      setIsLoggingIn(false);
+    }
   };
 
   return (
@@ -64,11 +88,27 @@ export default function LoginScreen() {
           },
         ]}
       >
-        <SocialLoginButton label="카카오로 시작하기" icon={KAKAO_ICON} onPress={handleMockLogin} />
+        <SocialLoginButton
+          label="카카오로 시작하기"
+          icon={KAKAO_ICON}
+          onPress={() => void handleLogin('kakao')}
+          disabled={isLoggingIn}
+        />
 
-        <SocialLoginButton label="구글로 시작하기" icon={GOOGLE_ICON} onPress={handleMockLogin} />
+        <SocialLoginButton
+          label="구글로 시작하기"
+          icon={GOOGLE_ICON}
+          onPress={() => void handleLogin('google')}
+          disabled={isLoggingIn}
+        />
 
-        <SocialLoginButton label="애플로 시작하기" icon={APPLE_ICON} onPress={handleMockLogin} />
+        <SocialLoginButton label="애플로 시작하기" icon={APPLE_ICON} onPress={() => {}} disabled />
+
+        {loginError ? (
+          <Text accessibilityRole="alert" style={styles.loginError}>
+            {loginError}
+          </Text>
+        ) : null}
       </View>
     </View>
   );
@@ -139,6 +179,11 @@ const styles = StyleSheet.create({
     left: 16,
     width: 24,
     height: 24,
+  },
+
+  loginError: {
+    color: colors.gray[900],
+    textAlign: 'center',
   },
 
   socialButtonText: {
