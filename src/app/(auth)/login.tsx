@@ -6,7 +6,9 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { requestMyNickname } from '@/features/auth/api/socialLoginApi';
 import { loginWithSocialProvider, type LoginProvider } from '@/features/auth/services/socialLogin';
+import { authStorage } from '@/features/auth/storage/authStorage';
 import { colors, typography } from '@/styles';
 
 const MUBLE_MARK = require('../../assets/auth/muble-mark.png');
@@ -55,9 +57,17 @@ export default function LoginScreen() {
     setLoginError('');
 
     try {
-      if (await loginWithSocialProvider(provider)) {
-        router.replace('/(onboarding)/nickname');
+      if (!(await loginWithSocialProvider(provider))) {
+        return;
       }
+
+      const accessToken = await authStorage.getAccessToken();
+      if (!accessToken) {
+        throw new Error('저장된 로그인 정보가 없습니다.');
+      }
+
+      const nickname = await requestMyNickname(accessToken);
+      router.replace(nickname?.trim() ? '/(tabs)' : '/(onboarding)/nickname');
     } catch {
       setLoginError('로그인을 완료하지 못했어요.\n앱 설정을 확인하거나 다시 시도해 주세요.');
     } finally {
