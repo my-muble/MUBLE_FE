@@ -31,7 +31,6 @@ type Props = {
   activeTab: SearchTab;
   onTabChange: (tab: SearchTab) => void;
   onItemPress?: (item: SearchItem) => void;
-  onRetry?: () => void;
   onLoadMore?: () => void;
   hasMore?: boolean;
   isLoadingMore?: boolean;
@@ -192,18 +191,8 @@ function EmptySection() {
   return <Text style={styles.emptySection}>검색 결과가 없습니다.</Text>;
 }
 
-function FailedSection({ onRetry }: { onRetry?: () => void }) {
-  return (
-    <View style={styles.failedSection}>
-      <Text style={styles.emptySection}>검색 결과를 불러오지 못했습니다.</Text>
-
-      {onRetry ? (
-        <Pressable onPress={onRetry} accessibilityRole="button">
-          <Text style={styles.retryText}>다시 시도</Text>
-        </Pressable>
-      ) : null}
-    </View>
-  );
+function FailedSection() {
+  return <Text style={styles.emptySection}>검색 결과를 불러오지 못했습니다.</Text>;
 }
 
 export function SearchTabs({ activeTab, onTabChange }: Pick<Props, 'activeTab' | 'onTabChange'>) {
@@ -231,7 +220,6 @@ export default function SearchResults({
   activeTab,
   onTabChange,
   onItemPress,
-  onRetry,
   onLoadMore,
   hasMore,
   isLoadingMore,
@@ -245,112 +233,101 @@ export default function SearchResults({
   const showAlbums = isAll || activeTab === 'album';
 
   return (
-    <View style={styles.container}>
-      <ScrollView
-        style={styles.scroll}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        {isAll && (
-          <View style={styles.section}>
-            <SectionHeading
-              title="아티스트"
-              showAll={(data.totals?.artists ?? data.artists.length) > ALL_TAB_ARTIST_LIMIT}
-              onViewAll={() => onTabChange('artist')}
-            />
+    <View style={styles.scrollContent}>
+      {isAll && (
+        <View style={styles.section}>
+          <SectionHeading
+            title="아티스트"
+            showAll={(data.totals?.artists ?? data.artists.length) > ALL_TAB_ARTIST_LIMIT}
+            onViewAll={() => onTabChange('artist')}
+          />
 
-            {data.errors?.artist ? (
-              <FailedSection onRetry={onRetry} />
-            ) : data.artists.length === 0 ? (
-              <EmptySection />
-            ) : (
-              <ArtistCarousel items={data.artists.slice(0, ALL_TAB_ARTIST_LIMIT)} />
-            )}
-          </View>
-        )}
-        {showSongs && (
-          <View style={styles.section}>
-            <SectionHeading
-              title="곡"
-              showAll={isAll && (data.totals?.songs ?? data.songs.length) > ALL_TAB_SONG_LIMIT}
-              onViewAll={() => onTabChange('song')}
-            />
+          {data.errors?.artist ? (
+            <FailedSection />
+          ) : data.artists.length === 0 ? (
+            <EmptySection />
+          ) : (
+            <ArtistCarousel items={data.artists.slice(0, ALL_TAB_ARTIST_LIMIT)} />
+          )}
+        </View>
+      )}
+      {showSongs && (
+        <View style={styles.section}>
+          <SectionHeading
+            title="곡"
+            showAll={isAll && (data.totals?.songs ?? data.songs.length) > ALL_TAB_SONG_LIMIT}
+            onViewAll={() => onTabChange('song')}
+          />
 
-            {data.errors?.song ? (
-              <FailedSection onRetry={isAll ? undefined : onRetry} />
-            ) : data.songs.length === 0 ? (
-              <EmptySection />
-            ) : (
-              data.songs
-                .slice(0, isAll ? ALL_TAB_SONG_LIMIT : undefined)
-                .map((item) => (
-                  <ResultRow key={item.id} item={item} onPress={() => onItemPress?.(item)} />
-                ))
-            )}
-          </View>
-        )}
-
-        {showAlbums && (
-          <View style={styles.section}>
-            <SectionHeading
-              title="앨범"
-              showAll={isAll && (data.totals?.albums ?? data.albums.length) > ALL_TAB_ALBUM_LIMIT}
-              onViewAll={() => onTabChange('album')}
-            />
-
-            {data.errors?.album ? (
-              <FailedSection onRetry={onRetry} />
-            ) : data.albums.length === 0 ? (
-              <EmptySection />
-            ) : isAll ? (
-              <AlbumGrid
-                items={data.albums.slice(0, ALL_TAB_ALBUM_LIMIT)}
-                onPressItem={onItemPress}
-              />
-            ) : (
-              data.albums.map((item) => (
-                <ResultRow key={item.id} item={item} album onPress={() => onItemPress?.(item)} />
+          {data.errors?.song ? (
+            <FailedSection />
+          ) : data.songs.length === 0 ? (
+            <EmptySection />
+          ) : (
+            data.songs
+              .slice(0, isAll ? ALL_TAB_SONG_LIMIT : undefined)
+              .map((item) => (
+                <ResultRow key={item.id} item={item} onPress={() => onItemPress?.(item)} />
               ))
-            )}
-          </View>
-        )}
+          )}
+        </View>
+      )}
 
-        {showArtists && !isAll && (
-          <View style={styles.section}>
-            <SectionHeading title="아티스트" />
+      {showAlbums && (
+        <View style={styles.section}>
+          <SectionHeading
+            title="앨범"
+            showAll={isAll && (data.totals?.albums ?? data.albums.length) > ALL_TAB_ALBUM_LIMIT}
+            onViewAll={() => onTabChange('album')}
+          />
 
-            {data.errors?.artist ? (
-              <FailedSection onRetry={onRetry} />
-            ) : data.artists.length === 0 ? (
-              <EmptySection />
-            ) : (
-              data.artists.map((item) => (
-                <ResultRow key={item.id} item={item} artist onPress={() => onItemPress?.(item)} />
-              ))
-            )}
-          </View>
-        )}
-        {!isAll && hasMore && onLoadMore && (
-          <Pressable
-            style={styles.loadMoreButton}
-            onPress={onLoadMore}
-            disabled={isLoadingMore}
-            accessibilityRole="button"
-          >
-            <Text>{isLoadingMore ? '불러오는 중…' : '더 보기'}</Text>
-          </Pressable>
-        )}
-      </ScrollView>
+          {data.errors?.album ? (
+            <FailedSection />
+          ) : data.albums.length === 0 ? (
+            <EmptySection />
+          ) : isAll ? (
+            <AlbumGrid
+              items={data.albums.slice(0, ALL_TAB_ALBUM_LIMIT)}
+              onPressItem={onItemPress}
+            />
+          ) : (
+            data.albums.map((item) => (
+              <ResultRow key={item.id} item={item} album onPress={() => onItemPress?.(item)} />
+            ))
+          )}
+        </View>
+      )}
+
+      {showArtists && !isAll && (
+        <View style={styles.section}>
+          <SectionHeading title="아티스트" />
+
+          {data.errors?.artist ? (
+            <FailedSection />
+          ) : data.artists.length === 0 ? (
+            <EmptySection />
+          ) : (
+            data.artists.map((item) => (
+              <ResultRow key={item.id} item={item} artist onPress={() => onItemPress?.(item)} />
+            ))
+          )}
+        </View>
+      )}
+      {!isAll && hasMore && onLoadMore && (
+        <Pressable
+          style={styles.loadMoreButton}
+          onPress={onLoadMore}
+          disabled={isLoadingMore}
+          accessibilityRole="button"
+        >
+          <Text>{isLoadingMore ? '불러오는 중…' : '더 보기'}</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.gray.white,
-  },
-
   tabBar: {
     height: 45,
     paddingHorizontal: layout.screenPaddingHorizontal,
@@ -381,10 +358,6 @@ const styles = StyleSheet.create({
   activeTabText: {
     ...typography.label1,
     color: colors.gray[900],
-  },
-
-  scroll: {
-    flex: 1,
   },
 
   scrollContent: {
@@ -503,18 +476,6 @@ const styles = StyleSheet.create({
     color: colors.gray[500],
     paddingHorizontal: 20,
     paddingVertical: 12,
-  },
-
-  failedSection: {
-    paddingBottom: 12,
-  },
-
-  retryText: {
-    ...typography.caption1,
-    color: colors.gray[900],
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-    fontWeight: '600',
   },
 
   myRating: {

@@ -161,10 +161,10 @@ async function requestJson(
       }
 
       if (controller.signal.aborted) {
-        throw new Error('서버 응답 시간이 초과되었습니다. 다시 시도해 주세요.');
+        throw new Error('서버 응답 시간이 초과되었습니다.');
       }
 
-      throw new Error('네트워크 연결에 실패했습니다. 다시 시도해 주세요.');
+      throw new Error('네트워크 연결에 실패했습니다.');
     }
 
     let body: unknown;
