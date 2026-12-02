@@ -31,9 +31,12 @@ export function RecentSearchProvider({ children }: PropsWithChildren) {
   const [historyError, setHistoryError] = useState<string | null>(null);
 
   const revisionRef = useRef(0);
+  const latestRequestId = useRef(0);
+  const hasLoadedHistory = useRef(false);
 
   const refreshRecentSearches = useCallback(async () => {
-    const revision = ++revisionRef.current;
+    const requestId = ++latestRequestId.current;
+    const revision = revisionRef.current;
 
     setIsHistoryLoading(true);
     setHistoryError(null);
@@ -41,47 +44,64 @@ export function RecentSearchProvider({ children }: PropsWithChildren) {
     try {
       const histories = await getRecentSearches();
 
-      if (revision === revisionRef.current) {
+      if (requestId === latestRequestId.current && revision === revisionRef.current) {
+        hasLoadedHistory.current = true;
         setRecentSearches(histories);
       }
     } catch (error) {
-      if (revision === revisionRef.current) {
+      if (requestId === latestRequestId.current && revision === revisionRef.current) {
         setHistoryError(
           error instanceof Error ? error.message : '최근 검색어를 불러오지 못했습니다.',
         );
       }
     } finally {
-      setIsHistoryLoading(false);
+      if (requestId === latestRequestId.current) {
+        setIsHistoryLoading(false);
+      }
     }
   }, []);
 
-  const addRecentSearch = useCallback(async (keyword: string) => {
-    const value = keyword.trim();
+  const addRecentSearch = useCallback(
+    async (keyword: string) => {
+      const value = keyword.trim();
 
-    if (!value) return;
+      if (!value) return;
 
-    const saved = await saveRecentSearch(value);
+      const saved = await saveRecentSearch(value);
 
-    revisionRef.current += 1;
+      revisionRef.current += 1;
 
-    setRecentSearches((previous) =>
-      [
-        saved,
-        ...previous.filter((item) => item.id !== saved.id && item.keyword !== saved.keyword),
-      ].slice(0, 10),
-    );
-    setHistoryError(null);
-  }, []);
+      setRecentSearches((previous) =>
+        [
+          saved,
+          ...previous.filter((item) => item.id !== saved.id && item.keyword !== saved.keyword),
+        ].slice(0, 10),
+      );
+      setHistoryError(null);
 
-  const removeRecentSearch = useCallback(async (historyId: number) => {
-    await deleteRecentSearch(historyId);
+      if (!hasLoadedHistory.current) {
+        void refreshRecentSearches();
+      }
+    },
+    [refreshRecentSearches],
+  );
 
-    revisionRef.current += 1;
+  const removeRecentSearch = useCallback(
+    async (historyId: number) => {
+      await deleteRecentSearch(historyId);
 
-    setRecentSearches((previous) => previous.filter((item) => item.id !== historyId));
+      revisionRef.current += 1;
 
-    setHistoryError(null);
-  }, []);
+      setRecentSearches((previous) => previous.filter((item) => item.id !== historyId));
+
+      setHistoryError(null);
+
+      if (!hasLoadedHistory.current) {
+        void refreshRecentSearches();
+      }
+    },
+    [refreshRecentSearches],
+  );
 
   return (
     <RecentSearchContext.Provider
