@@ -1,28 +1,40 @@
 import { Ionicons } from '@expo/vector-icons';
-
 import { router, useLocalSearchParams } from 'expo-router';
-
 import { StatusBar } from 'expo-status-bar';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, layout, typography } from '@/styles';
 
-import { useRecentSearches } from './RecentSearchContext';
-
-import SearchResults from './SearchResults';
-
 import {
-  demoSuggestions,
-  EMPTY_SEARCH_DATA,
-  getDemoSearchData,
-  USE_DEMO_DATA,
-  type SearchTab,
-} from './searchData';
+  createEmptySearchData,
+  searchAll,
+  searchCategory,
+  searchPreview,
+  SearchRequestCancelledError,
+  type SearchData,
+  type SearchItem,
+  type SearchKind,
+  type SearchPreview,
+} from './api/searchApi';
+
+import { useRecentSearches } from './RecentSearchContext';
+import SearchResults from './SearchResults';
+import type { SearchTab } from './searchData';
 
 type SearchMode = 'initial' | 'preview' | 'result';
 
@@ -30,7 +42,67 @@ type Props = {
   mode: SearchMode;
 };
 
-function EmptyState({ message }: { message: string }) {
+type LoadStatus = 'idle' | 'loading' | 'ready' | 'error';
+
+type ResultState = {
+  status: LoadStatus;
+  data: SearchData;
+  error: string | null;
+  nextOffset: number;
+  hasMore: boolean;
+};
+
+type PreviewState = {
+  status: LoadStatus;
+  data: SearchPreview;
+  error: string | null;
+};
+
+function getMessage(error: unknown): string {
+  return error instanceof Error
+    ? error.message
+    : '요청 중 문제가 발생했습니다. 다시 시도해 주세요.';
+}
+
+function createInitialResultState(): ResultState {
+  return {
+    status: 'idle',
+    data: createEmptySearchData(),
+    error: null,
+    nextOffset: 0,
+    hasMore: false,
+  };
+}
+
+function createInitialPreviewState(): PreviewState {
+  return {
+    status: 'idle',
+    data: { items: [], errors: [] },
+    error: null,
+  };
+}
+
+function dataFromCategory(
+  kind: SearchKind,
+  page: Awaited<ReturnType<typeof searchCategory>>,
+): SearchData {
+  const data = createEmptySearchData();
+
+  if (kind === 'song') {
+    data.songs = page.results;
+    data.totals.songs = page.total;
+  } else if (kind === 'album') {
+    data.albums = page.results;
+    data.totals.albums = page.total;
+  } else {
+    data.artists = page.results;
+    data.totals.artists = page.total;
+  }
+
+  return data;
+}
+
+function EmptyState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <View style={styles.emptyState}>
       <View style={styles.emptyIcon}>
@@ -38,41 +110,207 @@ function EmptyState({ message }: { message: string }) {
       </View>
 
       <Text style={styles.emptyText}>{message}</Text>
+
+      {onRetry ? (
+        <Pressable style={styles.retryButton} onPress={onRetry} accessibilityRole="button">
+          <Text style={styles.retryText}>다시 시도</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
 export default function SearchScreen({ mode }: Props) {
+  const params = useLocalSearchParams<{ q?: string }>();
+  const routeQuery = typeof params.q === 'string' ? params.q : '';
+
+  return <SearchScreenContent key={routeQuery} mode={mode} routeQuery={routeQuery} />;
+}
+
+function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string }) {
   const insets = useSafeAreaInsets();
-
-  const params = useLocalSearchParams<{
-    q?: string;
-  }>();
-
-  const initialQuery = typeof params.q === 'string' ? params.q : '';
-
-  const [query, setQuery] = useState(initialQuery);
-
+  const [query, setQuery] = useState(routeQuery);
   const [activeTab, setActiveTab] = useState<SearchTab>('all');
 
-  const { recentSearches, addRecentSearch, removeRecentSearch } = useRecentSearches();
-  const searchData = useMemo(
-    () => (USE_DEMO_DATA ? getDemoSearchData(query) : EMPTY_SEARCH_DATA),
-    [query],
-  );
+  const {
+    recentSearches,
+    isHistoryLoading,
+    historyError,
+    refreshRecentSearches,
+    addRecentSearch,
+    removeRecentSearch,
+  } = useRecentSearches();
 
-  const suggestions = useMemo(() => {
-    if (!USE_DEMO_DATA || !query.trim()) {
-      return [];
+  const [resultState, setResultState] = useState<ResultState>(createInitialResultState);
+  const [previewState, setPreviewState] = useState<PreviewState>(createInitialPreviewState);
+  const [retryCount, setRetryCount] = useState(0);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+
+  const requestSequence = useRef(0);
+  const submitInProgress = useRef(false);
+  const loadMoreInProgress = useRef(false);
+  const loadMoreController = useRef<AbortController | null>(null);
+
+  const committedQuery = routeQuery.trim();
+
+  // 검색 전 화면에 들어오면 최근 검색어 서버 조회
+  useEffect(() => {
+    if (mode === 'initial') {
+      void refreshRecentSearches();
     }
+  }, [mode, refreshRecentSearches]);
 
-    return demoSuggestions.filter((item) =>
-      item.toLowerCase().startsWith(query.trim().toLowerCase()),
-    );
-  }, [query]);
+  // 검색어 입력 중 미리보기 조회 (최근 검색어 저장 안 함)
+  useEffect(() => {
+    if (mode !== 'preview') return;
 
-  const hasResults =
-    searchData.songs.length > 0 || searchData.albums.length > 0 || searchData.artists.length > 0;
+    const keyword = query.trim();
+
+    const controller = new AbortController();
+    const debounce = setTimeout(() => {
+      if (!keyword) {
+        setPreviewState(createInitialPreviewState());
+        return;
+      }
+
+      if ([...keyword].length > 100) {
+        setPreviewState({
+          status: 'error',
+          data: { items: [], errors: [] },
+          error: '검색어는 100자 이하로 입력해 주세요.',
+        });
+        return;
+      }
+
+      setPreviewState({
+        status: 'loading',
+        data: { items: [], errors: [] },
+        error: null,
+      });
+
+      void searchPreview(keyword, controller.signal)
+        .then((data) => {
+          if (controller.signal.aborted) return;
+
+          setPreviewState({
+            status: 'ready',
+            data,
+            error: null,
+          });
+        })
+        .catch((error: unknown) => {
+          if (controller.signal.aborted || error instanceof SearchRequestCancelledError) {
+            return;
+          }
+
+          setPreviewState({
+            status: 'error',
+            data: { items: [], errors: [] },
+            error: getMessage(error),
+          });
+        });
+    }, 350);
+
+    return () => {
+      clearTimeout(debounce);
+      controller.abort();
+    };
+  }, [mode, query, retryCount]);
+
+  // 검색 결과 및 유형별 탭 조회
+  useEffect(() => {
+    if (mode !== 'result') return;
+
+    const keyword = committedQuery;
+
+    const requestId = ++requestSequence.current;
+    const controller = new AbortController();
+
+    loadMoreController.current?.abort();
+    loadMoreInProgress.current = false;
+    const loadResults = async () => {
+      if (activeTab === 'all') {
+        // 전체 탭에서는 이 API 하나만 호출
+        const data = await searchAll(keyword, controller.signal);
+
+        if (controller.signal.aborted || requestId !== requestSequence.current) {
+          return;
+        }
+
+        setResultState({
+          status: 'ready',
+          data,
+          error: null,
+          nextOffset: 0,
+          hasMore: false,
+        });
+
+        return;
+      }
+
+      const page = await searchCategory(keyword, activeTab, 0, controller.signal);
+
+      if (controller.signal.aborted || requestId !== requestSequence.current) {
+        return;
+      }
+
+      const nextOffset = page.offset + page.limit;
+
+      setResultState({
+        status: 'ready',
+        data: dataFromCategory(activeTab, page),
+        error: null,
+        nextOffset,
+        hasMore: page.results.length > 0 && nextOffset < page.total && nextOffset <= 10000,
+      });
+    };
+
+    const start = setTimeout(() => {
+      setIsLoadingMore(false);
+
+      if (!keyword) {
+        setResultState(createInitialResultState());
+        return;
+      }
+
+      setResultState({
+        status: 'loading',
+        data: createEmptySearchData(),
+        error: null,
+        nextOffset: 0,
+        hasMore: false,
+      });
+
+      void loadResults().catch((error: unknown) => {
+        if (
+          controller.signal.aborted ||
+          requestId !== requestSequence.current ||
+          error instanceof SearchRequestCancelledError
+        ) {
+          return;
+        }
+
+        setResultState({
+          status: 'error',
+          data: createEmptySearchData(),
+          error: getMessage(error),
+          nextOffset: 0,
+          hasMore: false,
+        });
+      });
+    }, 0);
+
+    return () => {
+      clearTimeout(start);
+      controller.abort();
+
+      if (requestId === requestSequence.current) {
+        requestSequence.current += 1;
+      }
+
+      loadMoreController.current?.abort();
+    };
+  }, [mode, committedQuery, activeTab, retryCount]);
 
   const goBack = () => {
     if (router.canGoBack()) {
@@ -94,19 +332,137 @@ export default function SearchScreen({ mode }: Props) {
   const submitSearch = (value: string) => {
     const keyword = value.trim();
 
-    if (!keyword) {
+    if (!keyword || submitInProgress.current) return;
+
+    if ([...keyword].length > 100) {
+      Alert.alert('검색어 확인', '검색어는 100자 이하로 입력해 주세요.');
       return;
     }
 
-    addRecentSearch(keyword);
+    submitInProgress.current = true;
 
+    // 저장 요청과 별개로 검색 화면으로 즉시 이동
     router.push({
       pathname: '/search/results',
       params: {
         q: keyword,
       },
     });
+
+    void addRecentSearch(keyword)
+      .catch((error: unknown) => {
+        Alert.alert('최근 검색어 저장 실패', getMessage(error));
+      })
+      .finally(() => {
+        submitInProgress.current = false;
+      });
   };
+
+  const handleRemoveHistory = async (historyId: number) => {
+    try {
+      await removeRecentSearch(historyId);
+    } catch (error) {
+      Alert.alert('삭제 실패', getMessage(error));
+    }
+  };
+
+  const handleItemPress = (item: SearchItem) => {
+    if (item.kind === 'song') {
+      router.push({
+        pathname: '/music/track/[id]',
+        params: { id: item.reference.id },
+      });
+    } else if (item.kind === 'album') {
+      router.push({
+        pathname: '/music/album/[id]',
+        params: { id: item.reference.id },
+      });
+    }
+  };
+
+  const handleLoadMore = async () => {
+    if (
+      mode !== 'result' ||
+      activeTab === 'all' ||
+      !resultState.hasMore ||
+      loadMoreInProgress.current
+    ) {
+      return;
+    }
+
+    const requestId = requestSequence.current;
+    const category = activeTab;
+    const controller = new AbortController();
+
+    loadMoreController.current = controller;
+    loadMoreInProgress.current = true;
+    setIsLoadingMore(true);
+
+    try {
+      const page = await searchCategory(
+        committedQuery,
+        category,
+        resultState.nextOffset,
+        controller.signal,
+      );
+
+      if (controller.signal.aborted || requestId !== requestSequence.current) {
+        return;
+      }
+
+      setResultState((previous) => {
+        if (previous.status !== 'ready') return previous;
+
+        const data: SearchData = {
+          ...previous.data,
+          songs:
+            category === 'song' ? [...previous.data.songs, ...page.results] : previous.data.songs,
+          albums:
+            category === 'album'
+              ? [...previous.data.albums, ...page.results]
+              : previous.data.albums,
+          artists:
+            category === 'artist'
+              ? [...previous.data.artists, ...page.results]
+              : previous.data.artists,
+        };
+
+        const nextOffset = page.offset + page.limit;
+
+        return {
+          ...previous,
+          data,
+          nextOffset,
+          hasMore: page.results.length > 0 && nextOffset < page.total && nextOffset <= 10000,
+        };
+      });
+    } catch (error) {
+      if (
+        !controller.signal.aborted &&
+        !(error instanceof SearchRequestCancelledError) &&
+        requestId === requestSequence.current
+      ) {
+        Alert.alert('추가 검색 실패', getMessage(error));
+      }
+    } finally {
+      if (requestId === requestSequence.current) {
+        loadMoreInProgress.current = false;
+        setIsLoadingMore(false);
+      }
+    }
+  };
+
+  const hasResults =
+    resultState.data.songs.length > 0 ||
+    resultState.data.albums.length > 0 ||
+    resultState.data.artists.length > 0;
+
+  const hasPartialErrors = Object.keys(resultState.data.errors).length > 0;
+
+  const isAllEmpty =
+    activeTab === 'all' && resultState.status === 'ready' && !hasResults && !hasPartialErrors;
+
+  const retry = () => setRetryCount((previous) => previous + 1);
 
   return (
     <View style={styles.container}>
@@ -189,23 +545,34 @@ export default function SearchScreen({ mode }: Props) {
           <View style={styles.recentSection}>
             <Text style={styles.recentHeading}>최근 검색</Text>
 
-            {recentSearches.map((item) => (
-              <View key={item} style={styles.recentRow}>
-                <Pressable style={styles.recentTextArea} onPress={() => submitSearch(item)}>
-                  <Text style={styles.recentText} numberOfLines={1}>
-                    {item}
-                  </Text>
-                </Pressable>
+            {isHistoryLoading ? (
+              <Text style={styles.statusText}>최근 검색어를 불러오는 중...</Text>
+            ) : historyError ? (
+              <Pressable onPress={() => void refreshRecentSearches()}>
+                <Text style={styles.statusText}>{historyError} · 다시 시도</Text>
+              </Pressable>
+            ) : (
+              recentSearches.map((item) => (
+                <View key={item.id} style={styles.recentRow}>
+                  <Pressable
+                    style={styles.recentTextArea}
+                    onPress={() => submitSearch(item.keyword)}
+                  >
+                    <Text style={styles.recentText} numberOfLines={1}>
+                      {item.keyword}
+                    </Text>
+                  </Pressable>
 
-                <Pressable
-                  style={styles.removeButton}
-                  onPress={() => removeRecentSearch(item)}
-                  accessibilityLabel={`${item} 삭제`}
-                >
-                  <Ionicons name="close" size={18} color={colors.gray[500]} />
-                </Pressable>
-              </View>
-            ))}
+                  <Pressable
+                    style={styles.removeButton}
+                    onPress={() => void handleRemoveHistory(item.id)}
+                    accessibilityLabel={`${item.keyword} 삭제`}
+                  >
+                    <Ionicons name="close" size={18} color={colors.gray[500]} />
+                  </Pressable>
+                </View>
+              ))
+            )}
           </View>
         </View>
       )}
@@ -217,56 +584,102 @@ export default function SearchScreen({ mode }: Props) {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.previewContent}
         >
-          {suggestions.map((item) => (
-            <Pressable key={item} style={styles.suggestionRow} onPress={() => submitSearch(item)}>
-              <Ionicons name="search-outline" size={20} color={colors.gray[500]} />
-
-              <Text style={styles.suggestionText}>
-                <Text style={styles.suggestionMatch}>{query}</Text>
-
-                {item.slice(query.length)}
-              </Text>
-            </Pressable>
-          ))}
-
-          {USE_DEMO_DATA && query.trim().length > 0 && hasResults && (
-            <View style={styles.previewResults}>
-              {[...searchData.songs, ...searchData.albums, ...searchData.artists]
-                .slice(0, 10)
-                .map((item) => (
-                  <Pressable
-                    key={item.id}
-                    style={styles.previewRow}
-                    onPress={() => submitSearch(query)}
-                  >
-                    <View style={styles.previewArtwork}>
-                      <Ionicons name="musical-notes-outline" size={18} color={colors.gray[300]} />
-                    </View>
-
-                    <View style={styles.previewInfo}>
-                      <Text style={styles.previewTitle} numberOfLines={1}>
-                        {item.title}
-                      </Text>
-
-                      <Text style={styles.previewSubtitle} numberOfLines={1}>
-                        {item.subtitle}
-                      </Text>
-                    </View>
-
-                    <Ionicons name="chevron-forward" size={20} color={colors.gray[500]} />
-                  </Pressable>
-                ))}
+          {previewState.status === 'loading' && (
+            <View style={styles.previewFeedback}>
+              <ActivityIndicator color={colors.gray[500]} />
             </View>
+          )}
+
+          {previewState.status === 'error' && (
+            <Pressable style={styles.previewFeedback} onPress={retry}>
+              <Text style={styles.statusText}>{previewState.error} · 다시 시도</Text>
+            </Pressable>
+          )}
+
+          {previewState.status === 'ready' && (
+            <>
+              {previewState.data.items.length === 0 ? (
+                <Text style={styles.statusText}>검색 결과가 없습니다.</Text>
+              ) : (
+                <View style={styles.previewResults}>
+                  {previewState.data.items.map((item) => (
+                    <Pressable
+                      key={item.id}
+                      style={styles.previewRow}
+                      onPress={() => submitSearch(item.title)}
+                    >
+                      <View style={styles.previewArtwork}>
+                        {item.artwork ? (
+                          <Image
+                            source={item.artwork}
+                            style={styles.previewImage}
+                            resizeMode="cover"
+                          />
+                        ) : (
+                          <Ionicons
+                            name={
+                              item.kind === 'artist' ? 'person-outline' : 'musical-notes-outline'
+                            }
+                            size={18}
+                            color={colors.gray[300]}
+                          />
+                        )}
+                      </View>
+
+                      <View style={styles.previewInfo}>
+                        <Text style={styles.previewTitle} numberOfLines={1}>
+                          {item.title}
+                        </Text>
+
+                        <Text style={styles.previewSubtitle} numberOfLines={1}>
+                          {item.subtitle}
+                        </Text>
+                      </View>
+
+                      <Ionicons name="chevron-forward" size={20} color={colors.gray[500]} />
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+
+              {previewState.data.errors.length > 0 && (
+                <Text style={styles.statusText}>일부 검색 미리보기를 불러오지 못했습니다.</Text>
+              )}
+            </>
           )}
         </ScrollView>
       )}
 
       {mode === 'result' &&
-        (hasResults ? (
-          <SearchResults data={searchData} activeTab={activeTab} onTabChange={setActiveTab} />
+        (resultState.status === 'loading' ? (
+          <View style={styles.body}>
+            <View style={styles.loadingState}>
+              <ActivityIndicator color={colors.gray[500]} />
+              <Text style={styles.statusText}>검색 중...</Text>
+            </View>
+          </View>
+        ) : resultState.status === 'error' ? (
+          <View style={styles.body}>
+            <EmptyState message={resultState.error ?? '검색에 실패했습니다.'} onRetry={retry} />
+          </View>
+        ) : isAllEmpty ? (
+          <View style={styles.body}>
+            <EmptyState message={`“${committedQuery}”\n검색 결과가 없습니다.`} />
+          </View>
+        ) : resultState.status === 'ready' ? (
+          <SearchResults
+            data={resultState.data}
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+            onItemPress={handleItemPress}
+            onRetry={retry}
+            onLoadMore={() => void handleLoadMore()}
+            hasMore={resultState.hasMore}
+            isLoadingMore={isLoadingMore}
+          />
         ) : (
           <View style={styles.body}>
-            <EmptyState message={`“${query}”\n검색 결과가 없습니다.`} />
+            <EmptyState message={'찾고 싶은 음악을\n검색해보세요'} />
           </View>
         ))}
     </View>
@@ -464,9 +877,15 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 4,
+    overflow: 'hidden',
     backgroundColor: colors.gray[50],
     alignItems: 'center',
     justifyContent: 'center',
+  },
+
+  previewImage: {
+    width: '100%',
+    height: '100%',
   },
 
   previewInfo: {
@@ -482,5 +901,37 @@ const styles = StyleSheet.create({
     ...typography.caption1,
     fontWeight: '400',
     color: colors.gray[500],
+  },
+
+  statusText: {
+    ...typography.body2,
+    color: colors.gray[500],
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+  },
+
+  previewFeedback: {
+    paddingTop: 24,
+    alignItems: 'center',
+  },
+
+  loadingState: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  retryButton: {
+    marginTop: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    backgroundColor: colors.gray[50],
+    borderRadius: 6,
+  },
+
+  retryText: {
+    ...typography.body2,
+    color: colors.gray[900],
+    fontWeight: '600',
   },
 });
