@@ -404,10 +404,10 @@ export async function searchCategory(
 
   const endpoint =
     kind === 'song'
-      ? 'api/search/tracks'
+      ? '/api/search/tracks'
       : kind === 'album'
         ? '/api/search/albums'
-        : '/api/serach/artists';
+        : '/api/search/artists';
 
   const params = buildQuery(query, CATEGORY_PAGE_LIMIT, offset);
   const data = await requestJson(`${endpoint}?${params}`, {}, signal);

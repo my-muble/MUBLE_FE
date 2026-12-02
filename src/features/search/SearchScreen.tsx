@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -608,11 +609,21 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
                       onPress={() => submitSearch(item.title)}
                     >
                       <View style={styles.previewArtwork}>
-                        <Ionicons
-                          name={item.kind === 'artist' ? 'person-outline' : 'musical-notes-outline'}
-                          size={18}
-                          color={colors.gray[300]}
-                        />
+                        {item.artwork ? (
+                          <Image
+                            source={item.artwork}
+                            style={styles.previewImage}
+                            resizeMode="cover"
+                          />
+                        ) : (
+                          <Ionicons
+                            name={
+                              item.kind === 'artist' ? 'person-outline' : 'musical-notes-outline'
+                            }
+                            size={18}
+                            color={colors.gray[300]}
+                          />
+                        )}
                       </View>
 
                       <View style={styles.previewInfo}>
@@ -866,9 +877,15 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 4,
+    overflow: 'hidden',
     backgroundColor: colors.gray[50],
     alignItems: 'center',
     justifyContent: 'center',
+  },
+
+  previewImage: {
+    width: '100%',
+    height: '100%',
   },
 
   previewInfo: {
