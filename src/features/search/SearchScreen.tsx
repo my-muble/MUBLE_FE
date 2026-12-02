@@ -9,6 +9,7 @@ import {
   Alert,
   Image,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -60,9 +61,7 @@ type PreviewState = {
 };
 
 function getMessage(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : '요청 중 문제가 발생했습니다. 다시 시도해 주세요.';
+  return error instanceof Error ? error.message : '요청 중 문제가 발생했습니다.';
 }
 
 function createInitialResultState(): ResultState {
@@ -104,7 +103,7 @@ function dataFromCategory(
   return data;
 }
 
-function EmptyState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+function EmptyState({ message }: { message: string }) {
   return (
     <View style={styles.emptyState}>
       <View style={styles.emptyIcon}>
@@ -112,12 +111,6 @@ function EmptyState({ message, onRetry }: { message: string; onRetry?: () => voi
       </View>
 
       <Text style={styles.emptyText}>{message}</Text>
-
-      {onRetry ? (
-        <Pressable style={styles.retryButton} onPress={onRetry} accessibilityRole="button">
-          <Text style={styles.retryText}>다시 시도</Text>
-        </Pressable>
-      ) : null}
     </View>
   );
 }
@@ -147,8 +140,10 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
   const [previewState, setPreviewState] = useState<PreviewState>(createInitialPreviewState);
   const [retryCount, setRetryCount] = useState(0);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   const requestSequence = useRef(0);
+  const refreshInProgress = useRef(false);
   const navigationInProgress = useRef(false);
   const loadMoreInProgress = useRef(false);
   const loadMoreController = useRef<AbortController | null>(null);
@@ -286,31 +281,40 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
         return;
       }
 
-      setResultState({
-        status: 'loading',
-        data: createEmptySearchData(),
-        error: null,
-        nextOffset: 0,
-        hasMore: false,
-      });
-
-      void loadResults().catch((error: unknown) => {
-        if (
-          controller.signal.aborted ||
-          requestId !== requestSequence.current ||
-          error instanceof SearchRequestCancelledError
-        ) {
-          return;
-        }
-
+      if (!refreshInProgress.current) {
         setResultState({
-          status: 'error',
+          status: 'loading',
           data: createEmptySearchData(),
-          error: getMessage(error),
+          error: null,
           nextOffset: 0,
           hasMore: false,
         });
-      });
+      }
+
+      void loadResults()
+        .catch((error: unknown) => {
+          if (
+            controller.signal.aborted ||
+            requestId !== requestSequence.current ||
+            error instanceof SearchRequestCancelledError
+          ) {
+            return;
+          }
+
+          setResultState({
+            status: 'error',
+            data: createEmptySearchData(),
+            error: getMessage(error),
+            nextOffset: 0,
+            hasMore: false,
+          });
+        })
+        .finally(() => {
+          if (requestId === requestSequence.current && refreshInProgress.current) {
+            refreshInProgress.current = false;
+            setIsRefreshing(false);
+          }
+        });
     }, 0);
 
     return () => {
@@ -394,6 +398,7 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
       mode !== 'result' ||
       activeTab === 'all' ||
       !resultState.hasMore ||
+      refreshInProgress.current ||
       loadMoreInProgress.current
     ) {
       return;
@@ -473,6 +478,22 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
 
   const retry = () => setRetryCount((previous) => previous + 1);
 
+  const refreshResults = () => {
+    if (!committedQuery || resultState.status === 'loading' || refreshInProgress.current) return;
+
+    refreshInProgress.current = true;
+    setIsRefreshing(true);
+    retry();
+  };
+
+  const changeResultTab = (tab: SearchTab) => {
+    if (tab === activeTab) return;
+
+    refreshInProgress.current = false;
+    setIsRefreshing(false);
+    setActiveTab(tab);
+  };
+
   return (
     <View style={styles.container}>
       <StatusBar style="dark" />
@@ -547,19 +568,13 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
 
       {mode === 'initial' && (
         <View style={styles.body}>
-          <View style={styles.centerEmpty}>
-            <EmptyState message={'찾고 싶은 음악을\n검색해보세요'} />
-          </View>
-
           <View style={styles.recentSection}>
             <Text style={styles.recentHeading}>최근 검색</Text>
 
             {isHistoryLoading ? (
               <Text style={styles.statusText}>최근 검색어를 불러오는 중...</Text>
             ) : historyError ? (
-              <Pressable onPress={() => void refreshRecentSearches()}>
-                <Text style={styles.statusText}>{historyError} · 다시 시도</Text>
-              </Pressable>
+              <Text style={styles.statusText}>{historyError}</Text>
             ) : (
               recentSearches.map((item) => (
                 <View key={item.id} style={styles.recentRow}>
@@ -600,9 +615,9 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
           )}
 
           {visiblePreview?.status === 'error' && (
-            <Pressable style={styles.previewFeedback} onPress={retry}>
-              <Text style={styles.statusText}>{visiblePreview.error} · 다시 시도</Text>
-            </Pressable>
+            <View style={styles.previewFeedback}>
+              <Text style={styles.statusText}>{visiblePreview.error}</Text>
+            </View>
           )}
 
           {visiblePreview?.status === 'ready' && (
@@ -659,40 +674,44 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
         </ScrollView>
       )}
 
-      {mode === 'result' && <SearchTabs activeTab={activeTab} onTabChange={setActiveTab} />}
+      {mode === 'result' && <SearchTabs activeTab={activeTab} onTabChange={changeResultTab} />}
 
-      {mode === 'result' &&
-        (resultState.status === 'loading' ? (
-          <View style={styles.body}>
-            <View style={styles.loadingState}>
-              <ActivityIndicator color={colors.gray[500]} />
-              <Text style={styles.statusText}>검색 중...</Text>
+      {mode === 'result' && (
+        <ScrollView
+          style={styles.body}
+          contentContainerStyle={styles.resultScrollContent}
+          showsVerticalScrollIndicator={false}
+          alwaysBounceVertical
+          refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refreshResults} />}
+        >
+          {resultState.status === 'loading' ? (
+            <View style={styles.body}>
+              <View style={styles.loadingState}>
+                <ActivityIndicator color={colors.gray[500]} />
+                <Text style={styles.statusText}>검색 중...</Text>
+              </View>
             </View>
-          </View>
-        ) : resultState.status === 'error' ? (
-          <View style={styles.body}>
-            <EmptyState message={resultState.error ?? '검색에 실패했습니다.'} onRetry={retry} />
-          </View>
-        ) : isAllEmpty ? (
-          <View style={styles.body}>
-            <EmptyState message={`“${committedQuery}”\n검색 결과가 없습니다.`} />
-          </View>
-        ) : resultState.status === 'ready' ? (
-          <SearchResults
-            data={resultState.data}
-            activeTab={activeTab}
-            onTabChange={setActiveTab}
-            onItemPress={handleItemPress}
-            onRetry={retry}
-            onLoadMore={() => void handleLoadMore()}
-            hasMore={resultState.hasMore}
-            isLoadingMore={isLoadingMore}
-          />
-        ) : (
-          <View style={styles.body}>
-            <EmptyState message={'찾고 싶은 음악을\n검색해보세요'} />
-          </View>
-        ))}
+          ) : resultState.status === 'error' ? (
+            <View style={styles.body}>
+              <EmptyState message={resultState.error ?? '검색에 실패했습니다.'} />
+            </View>
+          ) : isAllEmpty ? (
+            <View style={styles.body}>
+              <EmptyState message={`“${committedQuery}”\n검색 결과가 없습니다.`} />
+            </View>
+          ) : resultState.status === 'ready' ? (
+            <SearchResults
+              data={resultState.data}
+              activeTab={activeTab}
+              onTabChange={changeResultTab}
+              onItemPress={handleItemPress}
+              onLoadMore={() => void handleLoadMore()}
+              hasMore={resultState.hasMore}
+              isLoadingMore={isLoadingMore}
+            />
+          ) : null}
+        </ScrollView>
+      )}
     </View>
   );
 }
@@ -772,15 +791,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
-  centerEmpty: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    justifyContent: 'center',
-    paddingBottom: 80,
-    pointerEvents: 'none',
+  resultScrollContent: {
+    flexGrow: 1,
   },
 
   emptyState: {
@@ -930,19 +942,5 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-
-  retryButton: {
-    marginTop: 16,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    backgroundColor: colors.gray[50],
-    borderRadius: 6,
-  },
-
-  retryText: {
-    ...typography.body2,
-    color: colors.gray[900],
-    fontWeight: '600',
   },
 });
