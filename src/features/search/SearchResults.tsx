@@ -190,14 +190,36 @@ function EmptySection() {
   return <Text style={styles.emptySection}>검색 결과가 없습니다.</Text>;
 }
 
-function FailedSection({ onRetry }: { onRetry: () => void }) {
+function FailedSection({ onRetry }: { onRetry?: () => void }) {
   return (
     <View style={styles.failedSection}>
       <Text style={styles.emptySection}>검색 결과를 불러오지 못했습니다.</Text>
 
-      <Pressable onPress={onRetry} accessibilityRole="button">
-        <Text style={styles.retryText}>다시 시도</Text>
-      </Pressable>
+      {onRetry ? (
+        <Pressable onPress={onRetry} accessibilityRole="button">
+          <Text style={styles.retryText}>다시 시도</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+export function SearchTabs({ activeTab, onTabChange }: Pick<Props, 'activeTab' | 'onTabChange'>) {
+  return (
+    <View style={styles.tabBar}>
+      {TABS.map((tab) => {
+        const active = activeTab === tab.id;
+
+        return (
+          <Pressable
+            key={tab.id}
+            style={[styles.tab, active && styles.activeTab]}
+            onPress={() => onTabChange(tab.id)}
+          >
+            <Text style={[styles.tabText, active && styles.activeTabText]}>{tab.label}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -222,22 +244,6 @@ export default function SearchResults({
 
   return (
     <View style={styles.container}>
-      <View style={styles.tabBar}>
-        {TABS.map((tab) => {
-          const active = activeTab === tab.id;
-
-          return (
-            <Pressable
-              key={tab.id}
-              style={[styles.tab, active && styles.activeTab]}
-              onPress={() => onTabChange(tab.id)}
-            >
-              <Text style={[styles.tabText, active && styles.activeTabText]}>{tab.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
       <ScrollView
         style={styles.scroll}
         showsVerticalScrollIndicator={false}
@@ -251,7 +257,7 @@ export default function SearchResults({
               onViewAll={() => onTabChange('artist')}
             />
 
-            {data.errors?.artist && onRetry ? (
+            {data.errors?.artist ? (
               <FailedSection onRetry={onRetry} />
             ) : data.artists.length === 0 ? (
               <EmptySection />
@@ -268,7 +274,7 @@ export default function SearchResults({
               onViewAll={() => onTabChange('song')}
             />
 
-            {data.errors?.song && onRetry ? (
+            {data.errors?.song ? (
               <FailedSection onRetry={onRetry} />
             ) : data.songs.length === 0 ? (
               <EmptySection />
@@ -290,7 +296,7 @@ export default function SearchResults({
               onViewAll={() => onTabChange('album')}
             />
 
-            {data.errors?.album && onRetry ? (
+            {data.errors?.album ? (
               <FailedSection onRetry={onRetry} />
             ) : data.albums.length === 0 ? (
               <EmptySection />
@@ -311,7 +317,7 @@ export default function SearchResults({
           <View style={styles.section}>
             <SectionHeading title="아티스트" />
 
-            {data.errors?.artist && onRetry ? (
+            {data.errors?.artist ? (
               <FailedSection onRetry={onRetry} />
             ) : data.artists.length === 0 ? (
               <EmptySection />

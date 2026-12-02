@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   ActivityIndicator,
@@ -33,7 +33,7 @@ import {
 } from './api/searchApi';
 
 import { useRecentSearches } from './RecentSearchContext';
-import SearchResults from './SearchResults';
+import SearchResults, { SearchTabs } from './SearchResults';
 import type { SearchTab } from './searchData';
 
 type SearchMode = 'initial' | 'preview' | 'result';
@@ -53,6 +53,7 @@ type ResultState = {
 };
 
 type PreviewState = {
+  keyword: string;
   status: LoadStatus;
   data: SearchPreview;
   error: string | null;
@@ -76,6 +77,7 @@ function createInitialResultState(): ResultState {
 
 function createInitialPreviewState(): PreviewState {
   return {
+    keyword: '',
     status: 'idle',
     data: { items: [], errors: [] },
     error: null,
@@ -147,11 +149,18 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
   const [isLoadingMore, setIsLoadingMore] = useState(false);
 
   const requestSequence = useRef(0);
-  const submitInProgress = useRef(false);
+  const navigationInProgress = useRef(false);
   const loadMoreInProgress = useRef(false);
   const loadMoreController = useRef<AbortController | null>(null);
 
   const committedQuery = routeQuery.trim();
+  const visiblePreview = previewState.keyword === query.trim() ? previewState : null;
+
+  useFocusEffect(
+    useCallback(() => {
+      navigationInProgress.current = false;
+    }, []),
+  );
 
   // 검색 전 화면에 들어오면 최근 검색어 서버 조회
   useEffect(() => {
@@ -175,6 +184,7 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
 
       if ([...keyword].length > 100) {
         setPreviewState({
+          keyword,
           status: 'error',
           data: { items: [], errors: [] },
           error: '검색어는 100자 이하로 입력해 주세요.',
@@ -183,6 +193,7 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
       }
 
       setPreviewState({
+        keyword,
         status: 'loading',
         data: { items: [], errors: [] },
         error: null,
@@ -193,6 +204,7 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
           if (controller.signal.aborted) return;
 
           setPreviewState({
+            keyword,
             status: 'ready',
             data,
             error: null,
@@ -204,6 +216,7 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
           }
 
           setPreviewState({
+            keyword,
             status: 'error',
             data: { items: [], errors: [] },
             error: getMessage(error),
@@ -332,14 +345,14 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
   const submitSearch = (value: string) => {
     const keyword = value.trim();
 
-    if (!keyword || submitInProgress.current) return;
+    if (!keyword || navigationInProgress.current) return;
 
     if ([...keyword].length > 100) {
       Alert.alert('검색어 확인', '검색어는 100자 이하로 입력해 주세요.');
       return;
     }
 
-    submitInProgress.current = true;
+    navigationInProgress.current = true;
 
     // 저장 요청과 별개로 검색 화면으로 즉시 이동
     router.push({
@@ -349,13 +362,9 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
       },
     });
 
-    void addRecentSearch(keyword)
-      .catch((error: unknown) => {
-        Alert.alert('최근 검색어 저장 실패', getMessage(error));
-      })
-      .finally(() => {
-        submitInProgress.current = false;
-      });
+    void addRecentSearch(keyword).catch((error: unknown) => {
+      Alert.alert('최근 검색어 저장 실패', getMessage(error));
+    });
   };
 
   const handleRemoveHistory = async (historyId: number) => {
@@ -584,25 +593,25 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.previewContent}
         >
-          {previewState.status === 'loading' && (
+          {visiblePreview?.status === 'loading' && (
             <View style={styles.previewFeedback}>
               <ActivityIndicator color={colors.gray[500]} />
             </View>
           )}
 
-          {previewState.status === 'error' && (
+          {visiblePreview?.status === 'error' && (
             <Pressable style={styles.previewFeedback} onPress={retry}>
-              <Text style={styles.statusText}>{previewState.error} · 다시 시도</Text>
+              <Text style={styles.statusText}>{visiblePreview.error} · 다시 시도</Text>
             </Pressable>
           )}
 
-          {previewState.status === 'ready' && (
+          {visiblePreview?.status === 'ready' && (
             <>
-              {previewState.data.items.length === 0 ? (
+              {visiblePreview.data.items.length === 0 ? (
                 <Text style={styles.statusText}>검색 결과가 없습니다.</Text>
               ) : (
                 <View style={styles.previewResults}>
-                  {previewState.data.items.map((item) => (
+                  {visiblePreview.data.items.map((item) => (
                     <Pressable
                       key={item.id}
                       style={styles.previewRow}
@@ -642,13 +651,15 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
                 </View>
               )}
 
-              {previewState.data.errors.length > 0 && (
+              {visiblePreview.data.errors.length > 0 && (
                 <Text style={styles.statusText}>일부 검색 미리보기를 불러오지 못했습니다.</Text>
               )}
             </>
           )}
         </ScrollView>
       )}
+
+      {mode === 'result' && <SearchTabs activeTab={activeTab} onTabChange={setActiveTab} />}
 
       {mode === 'result' &&
         (resultState.status === 'loading' ? (
