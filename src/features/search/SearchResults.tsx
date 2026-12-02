@@ -12,7 +12,8 @@ import {
 
 import { colors, layout, radius, typography } from '@/styles';
 
-import type { SearchData, SearchItem, SearchTab } from './searchData';
+import type { SearchData, SearchItem } from './api/searchApi';
+import type { SearchTab } from './searchData';
 
 const ALL_TAB_ARTIST_LIMIT = 4;
 const ALL_TAB_SONG_LIMIT = 5;
@@ -30,6 +31,10 @@ type Props = {
   activeTab: SearchTab;
   onTabChange: (tab: SearchTab) => void;
   onItemPress?: (item: SearchItem) => void;
+  onRetry?: () => void;
+  onLoadMore?: () => void;
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
 };
 
 function Artwork({
@@ -119,6 +124,10 @@ function ResultRow({
         </Text>
 
         {item.detail ? <Text style={styles.resultSubtitle}>{item.detail}</Text> : null}
+
+        {album && typeof item.myRating === 'number' ? (
+          <Text style={styles.myRating}>내 최근 별점 {item.myRating.toFixed(1)}</Text>
+        ) : null}
       </View>
 
       <Ionicons name="chevron-forward" size={20} color={colors.gray[500]} />
@@ -126,13 +135,7 @@ function ResultRow({
   );
 }
 
-function ArtistCarousel({
-  items,
-  onPressItem,
-}: {
-  items: SearchItem[];
-  onPressItem?: (item: SearchItem) => void;
-}) {
+function ArtistCarousel({ items }: { items: SearchItem[] }) {
   return (
     <ScrollView
       horizontal
@@ -141,13 +144,13 @@ function ArtistCarousel({
       contentContainerStyle={styles.artistCarousel}
     >
       {items.map((item) => (
-        <Pressable key={item.id} style={styles.artistCard} onPress={() => onPressItem?.(item)}>
+        <View key={item.id} style={styles.artistCard}>
           <Artwork item={item} size={64} circle />
 
           <Text style={styles.artistName} numberOfLines={1}>
             {item.title}
           </Text>
-        </Pressable>
+        </View>
       ))}
     </ScrollView>
   );
@@ -187,7 +190,28 @@ function EmptySection() {
   return <Text style={styles.emptySection}>검색 결과가 없습니다.</Text>;
 }
 
-export default function SearchResults({ data, activeTab, onTabChange, onItemPress }: Props) {
+function FailedSection({ onRetry }: { onRetry: () => void }) {
+  return (
+    <View style={styles.failedSection}>
+      <Text style={styles.emptySection}>검색 결과를 불러오지 못했습니다.</Text>
+
+      <Pressable onPress={onRetry} accessibilityRole="button">
+        <Text style={styles.retryText}>다시 시도</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+export default function SearchResults({
+  data,
+  activeTab,
+  onTabChange,
+  onItemPress,
+  onRetry,
+  onLoadMore,
+  hasMore,
+  isLoadingMore,
+}: Props) {
   const isAll = activeTab === 'all';
 
   const showArtists = isAll || activeTab === 'artist';
@@ -223,17 +247,16 @@ export default function SearchResults({ data, activeTab, onTabChange, onItemPres
           <View style={styles.section}>
             <SectionHeading
               title="아티스트"
-              showAll={data.artists.length > ALL_TAB_ARTIST_LIMIT}
+              showAll={(data.totals?.artists ?? data.artists.length) > ALL_TAB_ARTIST_LIMIT}
               onViewAll={() => onTabChange('artist')}
             />
 
-            {data.artists.length === 0 ? (
+            {data.errors?.artist && onRetry ? (
+              <FailedSection onRetry={onRetry} />
+            ) : data.artists.length === 0 ? (
               <EmptySection />
             ) : (
-              <ArtistCarousel
-                items={data.artists.slice(0, ALL_TAB_ARTIST_LIMIT)}
-                onPressItem={onItemPress}
-              />
+              <ArtistCarousel items={data.artists.slice(0, ALL_TAB_ARTIST_LIMIT)} />
             )}
           </View>
         )}
@@ -241,11 +264,13 @@ export default function SearchResults({ data, activeTab, onTabChange, onItemPres
           <View style={styles.section}>
             <SectionHeading
               title="곡"
-              showAll={isAll && data.songs.length > ALL_TAB_SONG_LIMIT}
+              showAll={isAll && (data.totals?.songs ?? data.songs.length) > ALL_TAB_SONG_LIMIT}
               onViewAll={() => onTabChange('song')}
             />
 
-            {data.songs.length === 0 ? (
+            {data.errors?.song && onRetry ? (
+              <FailedSection onRetry={onRetry} />
+            ) : data.songs.length === 0 ? (
               <EmptySection />
             ) : (
               data.songs
@@ -261,11 +286,13 @@ export default function SearchResults({ data, activeTab, onTabChange, onItemPres
           <View style={styles.section}>
             <SectionHeading
               title="앨범"
-              showAll={isAll && data.albums.length > ALL_TAB_ALBUM_LIMIT}
+              showAll={isAll && (data.totals?.albums ?? data.albums.length) > ALL_TAB_ALBUM_LIMIT}
               onViewAll={() => onTabChange('album')}
             />
 
-            {data.albums.length === 0 ? (
+            {data.errors?.album && onRetry ? (
+              <FailedSection onRetry={onRetry} />
+            ) : data.albums.length === 0 ? (
               <EmptySection />
             ) : isAll ? (
               <AlbumGrid
@@ -284,7 +311,9 @@ export default function SearchResults({ data, activeTab, onTabChange, onItemPres
           <View style={styles.section}>
             <SectionHeading title="아티스트" />
 
-            {data.artists.length === 0 ? (
+            {data.errors?.artist && onRetry ? (
+              <FailedSection onRetry={onRetry} />
+            ) : data.artists.length === 0 ? (
               <EmptySection />
             ) : (
               data.artists.map((item) => (
@@ -292,6 +321,16 @@ export default function SearchResults({ data, activeTab, onTabChange, onItemPres
               ))
             )}
           </View>
+        )}
+        {!isAll && hasMore && onLoadMore && (
+          <Pressable
+            style={styles.loadMoreButton}
+            onPress={onLoadMore}
+            disabled={isLoadingMore}
+            accessibilityRole="button"
+          >
+            <Text>{isLoadingMore ? '불러오는 중…' : '더 보기'}</Text>
+          </Pressable>
         )}
       </ScrollView>
     </View>
@@ -458,5 +497,35 @@ const styles = StyleSheet.create({
     color: colors.gray[500],
     paddingHorizontal: 20,
     paddingVertical: 12,
+  },
+
+  failedSection: {
+    paddingBottom: 12,
+  },
+
+  retryText: {
+    ...typography.caption1,
+    color: colors.gray[900],
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+    fontWeight: '600',
+  },
+
+  myRating: {
+    ...typography.caption1,
+    color: colors.gray[500],
+    marginTop: 2,
+  },
+
+  loadMoreButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 20,
+  },
+
+  loadMoreText: {
+    ...typography.body2,
+    fontWeight: '600',
+    color: colors.gray[900],
   },
 });
