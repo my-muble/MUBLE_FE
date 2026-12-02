@@ -115,7 +115,7 @@ function ResultRow({
       <Artwork item={item} size={size} circle={artist} />
 
       <View style={styles.resultInfo}>
-        <Text style={styles.resultTitle} numberOfLines={1}>
+        <Text style={[styles.resultTitle, (artist || album) && typography.body1]} numberOfLines={1}>
           {item.title}
         </Text>
 
@@ -123,7 +123,9 @@ function ResultRow({
           {item.subtitle}
         </Text>
 
-        {item.detail ? <Text style={styles.resultSubtitle}>{item.detail}</Text> : null}
+        {item.kind !== 'song' && item.detail ? (
+          <Text style={styles.resultSubtitle}>{item.detail}</Text>
+        ) : null}
 
         {album && typeof item.myRating === 'number' ? (
           <Text style={styles.myRating}>내 최근 별점 {item.myRating.toFixed(1)}</Text>
@@ -275,7 +277,7 @@ export default function SearchResults({
             />
 
             {data.errors?.song ? (
-              <FailedSection onRetry={onRetry} />
+              <FailedSection onRetry={isAll ? undefined : onRetry} />
             ) : data.songs.length === 0 ? (
               <EmptySection />
             ) : (
@@ -372,8 +374,7 @@ const styles = StyleSheet.create({
   },
 
   tabText: {
-    ...typography.body2,
-    fontWeight: '600',
+    ...typography.label2,
     color: colors.gray[500],
   },
 
@@ -414,8 +415,7 @@ const styles = StyleSheet.create({
   },
 
   viewAllText: {
-    ...typography.caption1,
-    fontWeight: '400',
+    ...typography.body2,
     color: colors.gray[500],
   },
 
@@ -452,7 +452,7 @@ const styles = StyleSheet.create({
   },
 
   resultTitle: {
-    ...typography.caption1,
+    ...typography.caption2,
     color: colors.gray[900],
   },
 
@@ -474,7 +474,7 @@ const styles = StyleSheet.create({
   },
 
   artistName: {
-    ...typography.caption1,
+    ...typography.body1,
     color: colors.gray[900],
     textAlign: 'center',
   },

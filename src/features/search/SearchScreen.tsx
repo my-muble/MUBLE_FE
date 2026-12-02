@@ -547,10 +547,6 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
 
       {mode === 'initial' && (
         <View style={styles.body}>
-          <View style={styles.centerEmpty}>
-            <EmptyState message={'찾고 싶은 음악을\n검색해보세요'} />
-          </View>
-
           <View style={styles.recentSection}>
             <Text style={styles.recentHeading}>최근 검색</Text>
 
@@ -688,11 +684,7 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
             hasMore={resultState.hasMore}
             isLoadingMore={isLoadingMore}
           />
-        ) : (
-          <View style={styles.body}>
-            <EmptyState message={'찾고 싶은 음악을\n검색해보세요'} />
-          </View>
-        ))}
+        ) : null)}
     </View>
   );
 }
@@ -770,17 +762,6 @@ const styles = StyleSheet.create({
 
   body: {
     flex: 1,
-  },
-
-  centerEmpty: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    justifyContent: 'center',
-    paddingBottom: 80,
-    pointerEvents: 'none',
   },
 
   emptyState: {
