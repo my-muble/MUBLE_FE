@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 
 import {
+  ActivityIndicator,
   Image,
   Pressable,
   ScrollView,
@@ -32,42 +33,31 @@ export type RankingAlbum = {
 
 export type PublicRecord = {
   id: string;
+  musicId: string;
+  musicType: 'ALBUM' | 'TRACK';
   nickname: string;
   title: string;
   artist: string;
-  content: string;
+  content: string | null;
   date: string;
-  rating: number;
+  rating: number | null;
   artwork?: ImageSourcePropType;
 };
 
-type HomeScreenProps = {
-  rankings?: RankingAlbum[];
-  records?: PublicRecord[];
-  onSearchPress?: () => void;
-  onAlbumPress?: (id: string) => void;
-  onRecordPress?: (id: string) => void;
+type HomeSectionState<T> = {
+  items: T[];
+  loading: boolean;
+  error: string | null;
+  reload: () => void;
 };
 
-// API 연결 전 화면 확인용 임시 데이터
-const mockRankings: RankingAlbum[] = [
-  { id: '1', title: '드라마', artist: 'MEOVV' },
-  { id: '2', title: 'thisisalbum', artist: 'TWICE' },
-  { id: '3', title: 'Yours', artist: 'Red Velvet' },
-  { id: '4', title: 'Album', artist: 'BLACKPINK' },
-  { id: '5', title: 'Album', artist: 'izna' },
-  { id: '6', title: 'Album', artist: '제니' },
-];
-
-const mockRecords: PublicRecord[] = Array.from({ length: 10 }, (_, index) => ({
-  id: String(index + 1),
-  nickname: 'Nickname',
-  title: 'yours',
-  artist: 'ONE',
-  content: '일본 여행하면서 정말 많이 들었어요. 그때의 분위기가 아직도 기억나요.',
-  date: '2022.12.12.',
-  rating: 5,
-}));
+type HomeScreenProps = {
+  rankings: HomeSectionState<RankingAlbum>;
+  records: HomeSectionState<PublicRecord>;
+  onSearchPress?: () => void;
+  onAlbumPress?: (id: string) => void;
+  onRecordPress?: (record: PublicRecord) => void;
+};
 
 function SectionHeader({ title }: { title: string }) {
   return (
@@ -145,17 +135,19 @@ function EmptyRanking() {
 }
 
 function RankingSection({
-  albums,
+  state,
   onAlbumPress,
 }: {
-  albums: RankingAlbum[];
+  state: HomeSectionState<RankingAlbum>;
   onAlbumPress?: (id: string) => void;
 }) {
   return (
     <View>
       <SectionHeader title="MUBLE 랭킹" />
 
-      {albums.length === 0 ? (
+      {state.loading || state.error ? (
+        <SectionFeedback loading={state.loading} error={state.error} onRetry={state.reload} />
+      ) : state.items.length === 0 ? (
         <EmptyRanking />
       ) : (
         <ScrollView
@@ -163,7 +155,7 @@ function RankingSection({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.rankingList}
         >
-          {albums.slice(0, 10).map((album) => (
+          {state.items.map((album) => (
             <RankingCard key={album.id} album={album} onPress={() => onAlbumPress?.(album.id)} />
           ))}
         </ScrollView>
@@ -201,14 +193,20 @@ function VinylDisc() {
 function Rating({ value }: { value: number }) {
   return (
     <View style={styles.rating}>
-      {Array.from({ length: 5 }, (_, index) => (
-        <Ionicons
-          key={index}
-          name={index < value ? 'star' : 'star-outline'}
-          size={10}
-          color={colors.gray.white}
-        />
-      ))}
+      {Array.from({ length: 5 }, (_, index) => {
+        const starPosition = index + 1;
+
+        const iconName =
+          value >= starPosition
+            ? 'star'
+            : value >= starPosition - 0.5
+              ? 'star-half'
+              : 'star-outline';
+
+        return <Ionicons key={index} name={iconName} size={10} color={colors.gray.white} />;
+      })}
+
+      <Text style={styles.ratingValue}>{value.toFixed(1)}</Text>
     </View>
   );
 }
@@ -238,13 +236,21 @@ function RecordCard({ record, onPress }: { record: PublicRecord; onPress?: () =>
             </View>
 
             <Text style={styles.nickname} numberOfLines={1}>
-              {record.title} · {record.artist}
+              {record.nickname}
             </Text>
           </View>
 
-          <Text style={styles.recordContent} numberOfLines={3}>
-            {record.content}
+          <Text style={styles.recordMusic} numberOfLines={1}>
+            {record.title} · {record.artist}
           </Text>
+
+          {record.rating !== null ? <Rating value={record.rating} /> : null}
+
+          {record.content ? (
+            <Text style={styles.recordContent} numberOfLines={2}>
+              {record.content}
+            </Text>
+          ) : null}
 
           <Text style={styles.recordDate}>{record.date}</Text>
         </LinearGradient>
@@ -268,12 +274,13 @@ function Pagination({ count, current }: { count: number; current: number }) {
 }
 
 function RecordSection({
-  records,
+  state,
   onRecordPress,
 }: {
-  records: PublicRecord[];
-  onRecordPress?: (id: string) => void;
+  state: HomeSectionState<PublicRecord>;
+  onRecordPress?: (record: PublicRecord) => void;
 }) {
+  const records = state.items;
   const [currentIndex, setCurrentIndex] = useState(0);
 
   const handleScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -284,8 +291,18 @@ function RecordSection({
     setCurrentIndex(Math.max(0, Math.min(index, records.length - 1)));
   };
 
-  if (records.length === 0) {
-    return null;
+  if (state.loading || state.error || records.length === 0) {
+    return (
+      <View>
+        <SectionHeader title="타인 기록" />
+        <SectionFeedback
+          loading={state.loading}
+          error={state.error}
+          onRetry={state.reload}
+          emptyMessage="아직 공개된 기록이 없어요."
+        />
+      </View>
+    );
   }
 
   return (
@@ -302,11 +319,38 @@ function RecordSection({
         contentContainerStyle={styles.recordList}
       >
         {records.map((record) => (
-          <RecordCard key={record.id} record={record} onPress={() => onRecordPress?.(record.id)} />
+          <RecordCard key={record.id} record={record} onPress={() => onRecordPress?.(record)} />
         ))}
       </ScrollView>
 
-      <Pagination count={records.length} current={currentIndex} />
+      <Pagination count={records.length} current={Math.min(currentIndex, records.length - 1)} />
+    </View>
+  );
+}
+
+function SectionFeedback({
+  loading,
+  error,
+  onRetry,
+  emptyMessage,
+}: {
+  loading: boolean;
+  error: string | null;
+  onRetry: () => void;
+  emptyMessage?: string;
+}) {
+  return (
+    <View style={styles.sectionFeedback}>
+      {loading ? (
+        <ActivityIndicator color={colors.gray[500]} />
+      ) : (
+        <Text style={styles.emptyDescription}>{error ?? emptyMessage}</Text>
+      )}
+      {!loading && error && (
+        <Pressable onPress={onRetry} accessibilityRole="button">
+          <Text style={styles.emptyTitle}>다시 시도</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -326,15 +370,21 @@ function EmptyHome() {
 }
 
 export default function HomeScreen({
-  rankings = mockRankings,
-  records = mockRecords,
+  rankings,
+  records,
   onSearchPress,
   onAlbumPress,
   onRecordPress,
 }: HomeScreenProps) {
   const insets = useSafeAreaInsets();
 
-  const isEmpty = rankings.length === 0 && records.length === 0;
+  const isEmpty =
+    !rankings.loading &&
+    !records.loading &&
+    !rankings.error &&
+    !records.error &&
+    rankings.items.length === 0 &&
+    records.items.length === 0;
 
   return (
     <View style={styles.container}>
@@ -347,12 +397,12 @@ export default function HomeScreen({
       ) : (
         <ScrollView
           style={styles.content}
-          showsHorizontalScrollIndicator={false}
+          showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.contentContainer}
         >
-          <RankingSection albums={rankings} onAlbumPress={onAlbumPress} />
+          <RankingSection state={rankings} onAlbumPress={onAlbumPress} />
 
-          <RecordSection records={records} onRecordPress={onRecordPress} />
+          <RecordSection state={records} onRecordPress={onRecordPress} />
         </ScrollView>
       )}
     </View>
@@ -631,6 +681,12 @@ const styles = StyleSheet.create({
     gap: 1,
   },
 
+  ratingValue: {
+    ...typography.caption1,
+    color: colors.gray.white,
+    marginLeft: 4,
+  },
+
   recordMusic: {
     ...typography.body2,
     color: colors.gray.white,
@@ -676,6 +732,12 @@ const styles = StyleSheet.create({
   activeDot: {
     width: 13,
     backgroundColor: colors.gray[900],
+  },
+
+  sectionFeedback: {
+    alignItems: 'center',
+    padding: 20,
+    gap: 8,
   },
 
   emptyHome: {
