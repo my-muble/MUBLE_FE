@@ -84,6 +84,7 @@ export default function EditNicknameScreen() {
         <View style={[styles.main, { paddingTop: insets.top + 64 }]}>
           <View style={styles.headingArea}>
             <Text style={styles.title}>닉네임을 입력해주세요</Text>
+            <Text style={styles.description}>MUBLE에서 사용할 닉네임을 설정해주세요.</Text>
           </View>
 
           <View style={styles.inputArea}>
@@ -95,7 +96,7 @@ export default function EditNicknameScreen() {
                   setNickname(text);
                   setErrorMessage('');
                 }}
-                placeholder="이름을 입력하세요"
+                placeholder="이름을 입력하세요."
                 placeholderTextColor={colors.gray[300]}
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -142,7 +143,7 @@ export default function EditNicknameScreen() {
             accessibilityState={{ disabled: !canContinue }}
           >
             <Text style={[styles.completeButtonText, !canContinue && styles.disabledButtonText]}>
-              {isSaving ? '저장 중...' : '다음'}
+              {isSaving ? '저장 중...' : '완료'}
             </Text>
           </Pressable>
         </View>
@@ -173,17 +174,12 @@ const styles = StyleSheet.create({
 
   title: {
     ...typography.head2,
-    fontSize: 22,
     lineHeight: 31,
-    fontWeight: '700',
     color: colors.gray[900],
   },
 
   description: {
-    ...typography.body2,
-    fontSize: 14,
-    lineHeight: 21,
-    fontWeight: '500',
+    ...typography.body1,
     color: colors.gray[500],
     marginLeft: 2,
   },
@@ -209,8 +205,6 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     height: '100%',
-    fontSize: 14,
-    lineHeight: 21,
     color: colors.gray[900],
     padding: 0,
   },
@@ -245,10 +239,7 @@ const styles = StyleSheet.create({
   },
 
   completeButtonText: {
-    ...typography.body2,
-    fontSize: 16,
-    lineHeight: 24,
-    fontWeight: '500',
+    ...typography.label1,
     color: colors.gray.white,
   },
 

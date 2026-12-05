@@ -18,6 +18,8 @@ import type { SearchTab } from './searchData';
 const ALL_TAB_ARTIST_LIMIT = 4;
 const ALL_TAB_SONG_LIMIT = 5;
 const ALL_TAB_ALBUM_LIMIT = 5;
+const ALBUM_GRID_COLUMNS = 3;
+const ALBUM_GRID_COLUMN_GAP = 17.5;
 
 const TABS: { id: SearchTab; label: string }[] = [
   { id: 'all', label: '전체' },
@@ -72,14 +74,16 @@ function Artwork({
 function SectionHeading({
   title,
   showAll = false,
+  isAllTab = false,
   onViewAll,
 }: {
   title: string;
   showAll?: boolean;
+  isAllTab?: boolean;
   onViewAll?: () => void;
 }) {
   return (
-    <View style={styles.sectionHeading}>
+    <View style={[styles.sectionHeading, isAllTab && styles.allTabSectionHeading]}>
       <Text style={styles.sectionTitle}>{title}</Text>
 
       {showAll && (
@@ -166,7 +170,9 @@ function AlbumGrid({
 }) {
   const { width } = useWindowDimensions();
 
-  const itemWidth = (width - 40 - 32) / 3;
+  const availableWidth = width - 2 * layout.screenPaddingHorizontal;
+  const itemWidth =
+    (availableWidth - (ALBUM_GRID_COLUMNS - 1) * ALBUM_GRID_COLUMN_GAP) / ALBUM_GRID_COLUMNS;
 
   return (
     <View style={styles.albumGrid}>
@@ -233,11 +239,12 @@ export default function SearchResults({
   const showAlbums = isAll || activeTab === 'album';
 
   return (
-    <View style={styles.scrollContent}>
+    <View style={[styles.scrollContent, isAll && styles.allTabScrollContent]}>
       {isAll && (
-        <View style={styles.section}>
+        <View style={[styles.section, isAll && styles.allTabSection]}>
           <SectionHeading
             title="아티스트"
+            isAllTab
             showAll={(data.totals?.artists ?? data.artists.length) > ALL_TAB_ARTIST_LIMIT}
             onViewAll={() => onTabChange('artist')}
           />
@@ -252,9 +259,10 @@ export default function SearchResults({
         </View>
       )}
       {showSongs && (
-        <View style={styles.section}>
+        <View style={[styles.section, isAll && styles.allTabSection]}>
           <SectionHeading
             title="곡"
+            isAllTab={isAll}
             showAll={isAll && (data.totals?.songs ?? data.songs.length) > ALL_TAB_SONG_LIMIT}
             onViewAll={() => onTabChange('song')}
           />
@@ -274,9 +282,10 @@ export default function SearchResults({
       )}
 
       {showAlbums && (
-        <View style={styles.section}>
+        <View style={[styles.section, isAll && styles.allTabSection]}>
           <SectionHeading
             title="앨범"
+            isAllTab={isAll}
             showAll={isAll && (data.totals?.albums ?? data.albums.length) > ALL_TAB_ALBUM_LIMIT}
             onViewAll={() => onTabChange('album')}
           />
@@ -364,9 +373,18 @@ const styles = StyleSheet.create({
     paddingBottom: 48,
   },
 
+  allTabScrollContent: {
+    paddingBottom: 64,
+  },
+
   section: {
     paddingTop: 22,
     paddingBottom: 16,
+  },
+
+  allTabSection: {
+    paddingTop: 20,
+    paddingBottom: 0,
   },
 
   sectionHeading: {
@@ -375,6 +393,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+
+  allTabSectionHeading: {
+    minHeight: 48,
   },
 
   sectionTitle: {
@@ -431,7 +453,6 @@ const styles = StyleSheet.create({
 
   resultSubtitle: {
     ...typography.caption1,
-    fontWeight: '400',
     color: colors.gray[500],
   },
 
@@ -455,9 +476,9 @@ const styles = StyleSheet.create({
   albumGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    paddingHorizontal: 20,
-    columnGap: 16,
-    rowGap: 16,
+    paddingHorizontal: layout.screenPaddingHorizontal,
+    columnGap: ALBUM_GRID_COLUMN_GAP,
+    rowGap: 24,
   },
 
   albumTitle: {

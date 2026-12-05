@@ -458,11 +458,6 @@ export default function MyScreen() {
             </View>
           ) : (
             <>
-              {currentStats.data.totalRecords === 0 ? (
-                <Text style={styles.emptyText}>
-                  {mode === 'monthly' ? '선택한 월에 기록이 없어요.' : '아직 작성한 기록이 없어요.'}
-                </Text>
-              ) : null}
               <RecordCountCard statistics={currentStats.data} />
               <RatingDistributionCard statistics={currentStats.data} />
             </>
@@ -512,16 +507,13 @@ const styles = StyleSheet.create({
   },
 
   nickname: {
-    ...typography.title1,
-    fontSize: 22,
-    lineHeight: 33,
-    fontWeight: '700',
+    ...typography.head2,
+    lineHeight: 31,
     color: colors.gray[900],
   },
 
   handle: {
     ...typography.body2,
-    fontWeight: '400',
     color: colors.gray[300],
   },
 
@@ -532,8 +524,7 @@ const styles = StyleSheet.create({
   },
 
   headingText: {
-    ...typography.body2,
-    fontWeight: '600',
+    ...typography.body1,
     color: colors.gray[900],
   },
 
@@ -563,12 +554,12 @@ const styles = StyleSheet.create({
   },
 
   switchText: {
-    ...typography.body2,
+    ...typography.body1,
     color: colors.gray[500],
   },
 
   switchSelectedText: {
-    fontWeight: '600',
+    ...typography.label2,
     color: colors.gray[900],
   },
 
@@ -599,8 +590,7 @@ const styles = StyleSheet.create({
   },
 
   monthLabel: {
-    ...typography.body2,
-    fontWeight: '700',
+    ...typography.title2,
     color: colors.gray[900],
   },
 
@@ -631,7 +621,6 @@ const styles = StyleSheet.create({
 
   countLabel: {
     ...typography.caption1,
-    fontWeight: '400',
     color: colors.gray[500],
   },
 
@@ -642,14 +631,12 @@ const styles = StyleSheet.create({
   },
 
   countValue: {
-    ...typography.title1,
-    fontSize: 22,
-    lineHeight: 30,
+    ...typography.head2,
     color: colors.gray[900],
   },
 
   countUnit: {
-    ...typography.caption1,
+    ...typography.body2,
     color: colors.gray[500],
   },
 
@@ -667,8 +654,7 @@ const styles = StyleSheet.create({
   },
 
   ratingTitle: {
-    ...typography.body2,
-    fontWeight: '700',
+    ...typography.label2,
     color: colors.gray[900],
   },
 
@@ -680,13 +666,11 @@ const styles = StyleSheet.create({
 
   ratedCountLabel: {
     ...typography.caption1,
-    fontWeight: '400',
     color: colors.gray[300],
   },
 
   ratedCountValue: {
-    ...typography.caption1,
-    fontWeight: '600',
+    ...typography.body1,
     color: colors.gray[900],
   },
 
@@ -698,16 +682,13 @@ const styles = StyleSheet.create({
   },
 
   averageLabel: {
-    ...typography.caption1,
-    fontWeight: '400',
+    ...typography.body2,
     color: colors.gray[500],
     marginRight: 2,
   },
 
   averageValue: {
-    ...typography.head2,
-    fontSize: 26,
-    lineHeight: 36,
+    ...typography.head1,
     color: colors.gray[900],
   },
 
@@ -732,9 +713,7 @@ const styles = StyleSheet.create({
   },
 
   axisLabel: {
-    ...typography.caption2,
-    fontSize: 10,
-    lineHeight: 14,
+    ...typography.caption3,
     color: colors.gray[500],
   },
 
@@ -786,9 +765,7 @@ const styles = StyleSheet.create({
   },
 
   barCount: {
-    ...typography.caption2,
-    fontSize: 10,
-    lineHeight: 14,
+    ...typography.caption3,
     color: colors.gray[300],
     textAlign: 'center',
   },
@@ -806,12 +783,11 @@ const styles = StyleSheet.create({
   },
 
   scoreLabel: {
+    ...typography.caption3,
     position: 'absolute',
     bottom: 6,
     left: 0,
     right: 0,
-    fontSize: 10,
-    lineHeight: 14,
     color: colors.gray[500],
     textAlign: 'center',
   },
@@ -895,12 +871,5 @@ const styles = StyleSheet.create({
     ...typography.body2,
     fontWeight: '600',
     color: colors.gray[900],
-  },
-
-  emptyText: {
-    ...typography.body2,
-    color: colors.gray[500],
-    textAlign: 'center',
-    paddingVertical: 8,
   },
 });
