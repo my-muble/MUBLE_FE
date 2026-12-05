@@ -114,15 +114,17 @@ async function requestHomeData<T>(
     try {
       body = await response.json();
     } catch {
+      if (externalSignal?.aborted) {
+        throw new Error('요청이 취소되었습니다.');
+      }
+      if (controller.signal.aborted) {
+        throw new Error('서버 응답 시간이 초과되었습니다.');
+      }
       throw new Error('서버에서 올바른 JSON 응답을 받지 못했습니다.');
     }
 
     if (!response.ok) {
-      throw new Error(
-        getErrorMessage(body) ??
-          `홈 조회에 실패했습니다. (HTTP
-            ${response.status})`,
-      );
+      throw new Error(getErrorMessage(body) ?? `홈 조회에 실패했습니다. (HTTP ${response.status})`);
     }
 
     if (!isRecord(body) || body.success !== true || body.code !== 'SUCCESS') {

@@ -29,9 +29,11 @@ import { colors, typography } from '@/styles';
 
 import { MyAvatar, MyHeader } from './MyCommon';
 import {
+  beginNicknameSave,
   getMyProfileSnapshot,
   getMySessionGeneration,
   getNicknameRevision,
+  isLatestNicknameSave,
   setMyNickname,
   updateMyPhoto,
   useMyProfile,
@@ -106,7 +108,7 @@ export default function EditNicknameScreen() {
   );
 
   const normalizedNickname = nickname.trim();
-  const nicknameChanged = normalizedNickname !== profile.nickname;
+  const nicknameChanged = normalizedNickname !== profile.nickname.trim();
   const photoChanged = selectedPhotoUri !== profile.photoUri;
   const nicknameValid = isValidNickname(normalizedNickname);
   const canSave =
@@ -182,11 +184,15 @@ export default function EditNicknameScreen() {
     setErrorMessage(null);
     setProfileFailed(false);
     const sessionGeneration = getMySessionGeneration();
+    const saveId = nicknameChanged ? beginNicknameSave() : null;
+    const isCurrent = () =>
+      sessionGeneration === getMySessionGeneration() &&
+      (saveId === null || isLatestNicknameSave(saveId));
 
     try {
-      if (nicknameChanged) {
+      if (saveId !== null) {
         const savedNickname = await requestNicknameUpdate(normalizedNickname);
-        if (sessionGeneration !== getMySessionGeneration()) return;
+        if (!isCurrent()) return;
         setMyNickname(savedNickname);
       }
 
@@ -202,7 +208,7 @@ export default function EditNicknameScreen() {
         router.replace('/(tabs)/my');
       }
     } catch (error) {
-      if (sessionGeneration === getMySessionGeneration() && screenActiveRef.current) {
+      if (isCurrent() && screenActiveRef.current) {
         setErrorMessage(error instanceof Error ? error.message : '닉네임을 저장하지 못했습니다.');
       }
     } finally {

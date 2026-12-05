@@ -5,10 +5,9 @@ import { useRef, useState } from 'react';
 
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { authStorage } from '@/features/auth/storage/authStorage';
 import { colors, typography } from '@/styles';
 
-import { revokeMySession } from './api/myApi';
+import { logoutMySession } from './api/myApi';
 import { MyHeader } from './MyCommon';
 import { resetMyProfile } from './myData';
 
@@ -64,8 +63,11 @@ export default function MySettingsScreen() {
     logoutPending.current = true;
     setIsLoggingOut(true);
     try {
-      await revokeMySession();
-      await authStorage.clearTokens();
+      if (!(await logoutMySession())) {
+        logoutPending.current = false;
+        setIsLoggingOut(false);
+        return;
+      }
     } catch (error) {
       logoutPending.current = false;
       setIsLoggingOut(false);

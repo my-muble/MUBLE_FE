@@ -22,6 +22,7 @@ export type MyProfile = {
 
 let sessionGeneration = 0;
 let nicknameRevision = 0;
+let nicknameSaveId = 0;
 
 let profile: MyProfile = {
   nickname: '',
@@ -57,6 +58,15 @@ export function useMyProfile() {
 
 export function getNicknameRevision() {
   return nicknameRevision;
+}
+
+export function beginNicknameSave() {
+  nicknameSaveId += 1;
+  return nicknameSaveId;
+}
+
+export function isLatestNicknameSave(saveId: number) {
+  return saveId === nicknameSaveId;
 }
 
 export function setMyNickname(nickname: string | null) {

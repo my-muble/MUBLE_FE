@@ -76,11 +76,10 @@ export async function getMyRecordStats(
   return parseStatistics(body.data);
 }
 
-export async function revokeMySession() {
-  const [accessToken, refreshToken] = await Promise.all([
-    authStorage.getAccessToken(),
-    authStorage.getRefreshToken(),
-  ]);
+async function revokeMySession({
+  accessToken,
+  refreshToken,
+}: Awaited<ReturnType<typeof authStorage.getTokens>>) {
   if (!accessToken?.trim() || !refreshToken?.trim()) return;
 
   const { response, body } = await requestJson('/api/auth/logout', {
@@ -101,5 +100,20 @@ export async function revokeMySession() {
     body.data !== null
   ) {
     throw new Error('로그아웃에 실패했습니다. 다시 시도해 주세요.');
+  }
+}
+
+let logoutInProgress = false;
+
+export async function logoutMySession(): Promise<boolean> {
+  if (logoutInProgress) return false;
+  logoutInProgress = true;
+
+  try {
+    const tokens = await authStorage.getTokens();
+    await revokeMySession(tokens);
+    return await authStorage.clearTokensIfCurrent(tokens);
+  } finally {
+    logoutInProgress = false;
   }
 }
