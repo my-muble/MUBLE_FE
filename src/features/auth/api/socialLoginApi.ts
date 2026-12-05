@@ -60,7 +60,7 @@ function parseAuthTokens(value: unknown): AuthTokens {
 
 const REQUEST_TIMEOUT_MS = 10_000;
 
-async function requestJson(endpoint: string, options: RequestInit) {
+export async function requestJson(endpoint: string, options: RequestInit) {
   const baseUrl = env.apiBaseUrl?.trim().replace(/\/+$/, '');
 
   if (!baseUrl?.startsWith('https://')) {
@@ -68,6 +68,12 @@ async function requestJson(endpoint: string, options: RequestInit) {
   }
 
   const controller = new AbortController();
+  const externalSignal = options.signal;
+  const abortRequest = () => controller.abort();
+  if (externalSignal?.aborted) {
+    throw new Error('요청이 취소되었습니다.');
+  }
+  externalSignal?.addEventListener('abort', abortRequest);
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   try {
@@ -87,12 +93,16 @@ async function requestJson(endpoint: string, options: RequestInit) {
 
     return { response, body };
   } catch (error) {
+    if (externalSignal?.aborted) {
+      throw new Error('요청이 취소되었습니다.');
+    }
     if (controller.signal.aborted) {
       throw new Error('서버 응답 시간이 초과되었습니다.');
     }
     throw error;
   } finally {
     clearTimeout(timeout);
+    externalSignal?.removeEventListener('abort', abortRequest);
   }
 }
 
@@ -125,8 +135,12 @@ export async function requestSocialLogin(
   return parseAuthTokens(body);
 }
 
-export async function requestMyNickname(accessToken: string): Promise<string | null> {
+export async function requestMyNickname(
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<string | null> {
   const { response, body } = await requestJson('/api/users/me', {
+    signal,
     headers: { Authorization: `Bearer ${accessToken}` },
   });
 
@@ -142,11 +156,25 @@ export async function requestMyNickname(accessToken: string): Promise<string | n
   return nickname;
 }
 
+export function isValidNickname(nickname: string): boolean {
+  const normalized = nickname.trim();
+  return (
+    normalized.length > 0 &&
+    [...normalized].length <= 50 &&
+    ![...normalized].some((character) => {
+      const code = character.charCodeAt(0);
+      return code <= 31 || (code >= 127 && code <= 159);
+    })
+  );
+}
+
 export async function requestNicknameUpdate(rawNickname: string): Promise<string> {
   const nickname = rawNickname.trim();
 
-  if (nickname.length < 1 || nickname.length > 50) {
-    throw new Error('닉네임은 1자 이상 50자 이하로 입력해 주세요.');
+  if (!isValidNickname(nickname)) {
+    throw new Error(
+      '닉네임은 공백만 사용하거나 제어 문자를 포함할 수 없으며, 1자 이상 50자 이하여야 합니다.',
+    );
   }
 
   const accessToken = await authStorage.getAccessToken();
@@ -180,7 +208,7 @@ export async function requestNicknameUpdate(rawNickname: string): Promise<string
 
   const savedNickname = body.data.nickname;
 
-  if (!isNonEmptyString(savedNickname) || savedNickname.length > 50) {
+  if (!isNonEmptyString(savedNickname) || !isValidNickname(savedNickname)) {
     throw new Error('서버에서 유효한 닉네임을 반환하지 않았습니다.');
   }
 

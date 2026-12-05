@@ -1,12 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useNavigation } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useRef, useState } from 'react';
 
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { authStorage } from '@/features/auth/storage/authStorage';
 import { colors, typography } from '@/styles';
 
+import { revokeMySession } from './api/myApi';
 import { MyHeader } from './MyCommon';
+import { resetMyProfile } from './myData';
 
 type MenuIcon = keyof typeof Ionicons.glyphMap;
 
@@ -14,6 +18,7 @@ type MenuItem = {
   title: string;
   icon: MenuIcon;
   onPress: () => void;
+  disabled?: boolean;
 };
 
 function SettingsSection({ title, items }: { title: string; items: MenuItem[] }) {
@@ -30,6 +35,7 @@ function SettingsSection({ title, items }: { title: string; items: MenuItem[] })
               key={item.title}
               style={[styles.menuRow, index < items.length - 1 && styles.menuDivider]}
               onPress={item.onPress}
+              disabled={item.disabled}
               accessibilityRole="button"
             >
               <View style={styles.menuLeft}>
@@ -48,6 +54,35 @@ function SettingsSection({ title, items }: { title: string; items: MenuItem[] })
 }
 
 export default function MySettingsScreen() {
+  const navigation = useNavigation('/');
+  const logoutPending = useRef(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const handleLogout = async () => {
+    if (logoutPending.current) return;
+
+    logoutPending.current = true;
+    setIsLoggingOut(true);
+    try {
+      await revokeMySession();
+      await authStorage.clearTokens();
+    } catch (error) {
+      logoutPending.current = false;
+      setIsLoggingOut(false);
+      Alert.alert('로그아웃 오류', error instanceof Error ? error.message : '다시 시도해 주세요.');
+      return;
+    }
+
+    resetMyProfile();
+    navigation.dispatch({
+      type: 'RESET',
+      payload: {
+        index: 0,
+        routes: [{ name: '(auth)', state: { index: 0, routes: [{ name: 'login' }] } }],
+      },
+    });
+  };
+
   const showPending = (feature: string) => {
     Alert.alert(feature, '추후 기능 연동 시 연결할 예정입니다.');
   };
@@ -61,7 +96,8 @@ export default function MySettingsScreen() {
     {
       title: '로그아웃',
       icon: 'log-out-outline',
-      onPress: () => showPending('로그아웃'),
+      onPress: handleLogout,
+      disabled: isLoggingOut,
     },
   ];
 
