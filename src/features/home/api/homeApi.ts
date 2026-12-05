@@ -19,7 +19,7 @@ function isNullableString(value: unknown): value is string | null {
   return value === null || typeof value === 'string';
 }
 
-function isPositiveId(value: unknown): value is number {
+function isPositivedId(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 }
 
@@ -42,7 +42,6 @@ function toArtwork(value: string | null): ImageSourcePropType | undefined {
 
   return { uri: value };
 }
-
 function displayText(value: string | null, fallback: string): string {
   return isText(value) ? value : fallback;
 }
@@ -115,8 +114,12 @@ async function requestHomeData<T>(
     try {
       body = await response.json();
     } catch {
-      if (externalSignal?.aborted) throw new Error('요청이 취소되었습니다.');
-      if (controller.signal.aborted) throw new Error('서버 응답 시간이 초과되었습니다.');
+      if (externalSignal?.aborted) {
+        throw new Error('요청이 취소되었습니다.');
+      }
+      if (controller.signal.aborted) {
+        throw new Error('서버 응답 시간이 초과되었습니다.');
+      }
       throw new Error('서버에서 올바른 JSON 응답을 받지 못했습니다.');
     }
 
@@ -141,7 +144,7 @@ async function requestHomeData<T>(
 function parseRankingAlbum(value: unknown): RankingAlbum {
   if (
     !isRecord(value) ||
-    !isPositiveId(value.albumId) ||
+    !isPositivedId(value.albumId) ||
     !isText(value.title) ||
     !isNullableString(value.artistName) ||
     !isNullableString(value.coverImageUrl) ||
@@ -158,62 +161,70 @@ function parseRankingAlbum(value: unknown): RankingAlbum {
   };
 }
 
-function parsePublicRecord(value: unknown): PublicRecord {
-  if (!isRecord(value) || !isRecord(value.music)) {
-    throw new Error('공개 기록 데이터 형식이 올바르지 않습니다.');
-  }
-
-  const { recordId, authorNickname, contentPreview, rating, createdAt, music } = value;
-  if (
-    !isPositiveId(recordId) ||
-    !isPositiveId(music.musicId) ||
-    (music.type !== 'ALBUM' && music.type !== 'TRACK') ||
-    !isNullableString(authorNickname) ||
-    !isNullableString(contentPreview) ||
-    !isNullableString(music.title) ||
-    !isNullableString(music.artistName) ||
-    !isNullableString(music.coverImageUrl) ||
-    !isText(createdAt) ||
-    (rating !== null &&
-      (typeof rating !== 'number' || rating < 0.5 || rating > 5 || !Number.isInteger(rating * 2)))
-  ) {
-    throw new Error('공개 기록 데이터 형식이 올바르지 않습니다.');
-  }
-
-  return {
-    id: String(recordId),
-    musicId: String(music.musicId),
-    musicType: music.type,
-    nickname: displayText(authorNickname, '익명'),
-    title: displayText(music.title, '음악 정보 없음'),
-    artist: displayText(music.artistName, '아티스트 정보 없음'),
-    content: contentPreview,
-    date: formatRecordDate(createdAt),
-    rating,
-    artwork: toArtwork(music.coverImageUrl),
-  };
-}
-
-function parseList<T>(value: unknown, parseItem: (item: unknown) => T): T[] {
-  if (!Array.isArray(value)) {
-    throw new Error('홈 목록 응답 형식이 올바르지 않습니다.');
-  }
-
-  return value.map(parseItem);
-}
-
-export function getHomeRankings(signal: AbortSignal) {
+export async function getHomeRankings(signal?: AbortSignal): Promise<RankingAlbum[]> {
   return requestHomeData(
     '/api/home/rankings',
-    (value) => parseList(value, parseRankingAlbum),
+    (data) => {
+      if (!Array.isArray(data)) {
+        throw new Error('앨범 랭킹 목록 응답이 올바르지 않습니다.');
+      }
+
+      return data.map((item: unknown) => parseRankingAlbum(item));
+    },
     signal,
   );
 }
 
-export function getHomePublicRecords(signal: AbortSignal) {
+function parsePublicRecord(value: unknown): PublicRecord {
+  if (
+    !isRecord(value) ||
+    !isPositivedId(value.recordId) ||
+    !isNullableString(value.authorNickname) ||
+    !isRecord(value.music) ||
+    !isPositivedId(value.music.musicId) ||
+    (value.music.type !== 'ALBUM' && value.music.type !== 'TRACK') ||
+    !isNullableString(value.music.title) ||
+    !isNullableString(value.music.artistName) ||
+    !isNullableString(value.music.coverImageUrl) ||
+    !isNullableString(value.contentPreview) ||
+    !isText(value.createdAt)
+  ) {
+    throw new Error('공개 기록 데이터 형식이 올바르지 않습니다.');
+  }
+
+  const rating = value.rating;
+
+  if (
+    rating !== null &&
+    (typeof rating !== 'number' || !Number.isFinite(rating) || rating < 0 || rating > 5)
+  ) {
+    throw new Error('공개 기록 별점 형식이 올바르지 않습니다.');
+  }
+
+  return {
+    id: String(value.recordId),
+    musicId: String(value.music.musicId),
+    musicType: value.music.type,
+    nickname: displayText(value.authorNickname, '닉네임 미설정'),
+    title: displayText(value.music.title, '음악 정보 없음'),
+    artist: displayText(value.music.artistName, '아티스트 정보 없음'),
+    content: value.contentPreview,
+    rating,
+    date: formatRecordDate(value.createdAt),
+    artwork: toArtwork(value.music.coverImageUrl),
+  };
+}
+
+export async function getHomePublicRecords(signal?: AbortSignal): Promise<PublicRecord[]> {
   return requestHomeData(
     '/api/home/public-records',
-    (value) => parseList(value, parsePublicRecord),
+    (data) => {
+      if (!Array.isArray(data)) {
+        throw new Error('공개 기록 목록 응답이 올바르지 않습니다.');
+      }
+
+      return data.map((item: unknown) => parsePublicRecord(item));
+    },
     signal,
   );
 }
