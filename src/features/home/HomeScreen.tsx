@@ -22,7 +22,7 @@ import { colors, layout, radius, typography } from '@/styles';
 
 const RANK_WIDTH = 150;
 const RECORD_WIDTH = 313;
-const RECORD_GAP = 12;
+const RECORD_GAP = 14;
 
 export type RankingAlbum = {
   id: string;
@@ -719,7 +719,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
+    gap: 6,
   },
 
   dot: {
@@ -730,7 +730,7 @@ const styles = StyleSheet.create({
   },
 
   activeDot: {
-    width: 13,
+    width: 12,
     backgroundColor: colors.gray[900],
   },
 

@@ -826,8 +826,7 @@ const styles = StyleSheet.create({
   },
 
   recentHeading: {
-    ...typography.body2,
-    fontWeight: '500',
+    ...typography.body1,
     color: colors.gray[900],
     height: 45,
     paddingLeft: 22,
@@ -916,13 +915,12 @@ const styles = StyleSheet.create({
   },
 
   previewTitle: {
-    ...typography.caption1,
+    ...typography.caption2,
     color: colors.gray[900],
   },
 
   previewSubtitle: {
     ...typography.caption1,
-    fontWeight: '400',
     color: colors.gray[500],
   },
 

@@ -81,19 +81,13 @@ const styles = StyleSheet.create({
   },
 
   title: {
-    ...typography.head2,
-    fontSize: 24,
-    lineHeight: 34,
-    fontWeight: '900',
+    ...typography.head1,
     color: colors.gray[900],
     textAlign: 'center',
   },
 
   description: {
-    ...typography.body2,
-    fontSize: 16,
-    lineHeight: 24,
-    fontWeight: '500',
+    ...typography.label1,
     color: colors.gray[500],
     textAlign: 'center',
   },
@@ -121,10 +115,7 @@ const styles = StyleSheet.create({
   },
 
   startButtonText: {
-    ...typography.body2,
-    fontSize: 16,
-    lineHeight: 24,
-    fontWeight: '500',
+    ...typography.label1,
     color: colors.gray.white,
   },
 });
