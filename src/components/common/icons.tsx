@@ -72,6 +72,40 @@ export function StarIcon({ size = 24, filled }: Pick<IconProps, 'size'> & { fill
   );
 }
 
+const CHECKBOX_BOX =
+  'M18.0908 20.5H5.58791C4.48333 20.5 3.5879 19.6046 3.58791 18.5L3.58801 6C3.58802 4.89543 4.48346 4.00001 5.58803 4.00002L18.0908 4.00014C19.1954 4.00015 20.0908 4.89173 20.0908 5.99629C20.0908 9.1612 20.0908 15.2995 20.0908 18.5028C20.0908 19.6074 19.1954 20.5 18.0908 20.5Z';
+
+// CheckboxItem/Check-Box
+export function CheckboxIcon({
+  size = 24,
+  checked,
+}: Pick<IconProps, 'size'> & { checked: boolean }) {
+  const boxColor = checked ? semanticTokens.color.icon.primary : DEFAULT_COLOR;
+
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d={CHECKBOX_BOX} fill={checked ? boxColor : 'none'} stroke={boxColor} {...LINE} />
+      {checked && (
+        <Path
+          d="M16.5879 9L10.6216 15L8.58789 12.9548"
+          stroke={semanticTokens.color.icon.inverse}
+          {...LINE}
+        />
+      )}
+    </Svg>
+  );
+}
+
+// Icon/Check
+export function CheckCircleIcon(props: IconProps) {
+  return (
+    <LineIcon
+      {...props}
+      d="M15.3166 9.87094L10.8125 14.375L9.27719 12.8397M12 2.5C6.7533 2.5 2.5 6.7533 2.5 12C2.5 17.2467 6.7533 21.5 12 21.5C17.2467 21.5 21.5 17.2467 21.5 12C21.5 6.7533 17.2467 2.5 12 2.5Z"
+    />
+  );
+}
+
 const AVATAR_CIRCLE =
   'M0 18C0 8.05888 8.05888 0 18 0C27.9411 0 36 8.05888 36 18C36 27.9411 27.9411 36 18 36C8.05888 36 0 27.9411 0 18Z';
 

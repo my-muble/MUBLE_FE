@@ -48,19 +48,19 @@ const VINYL_LABEL_COLORS = ['#E1DB00', '#7B7800'] as const;
 
 const AVATAR_SIZE = unit[20];
 
-function BackButton() {
-  const goBack = () => {
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace('/(tabs)');
-    }
-  };
+export function goBack() {
+  if (router.canGoBack()) {
+    router.back();
+  } else {
+    router.replace('/(tabs)');
+  }
+}
 
+export function BackButton({ onPress = goBack }: { onPress?: () => void }) {
   return (
     <Pressable
       style={styles.backButton}
-      onPress={goBack}
+      onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel="뒤로가기"
     >
@@ -69,7 +69,7 @@ function BackButton() {
   );
 }
 
-function Artwork({ detail, showLyrics }: { detail: MusicDetail; showLyrics: boolean }) {
+export function Artwork({ detail, showLyrics }: { detail: MusicDetail; showLyrics: boolean }) {
   return (
     <View style={styles.artwork}>
       <Image source={require('@/assets/images/vinyl.png')} style={styles.vinyl} />
@@ -287,7 +287,7 @@ export default function MusicDetailScreen({ mode }: { mode: MusicDetailMode }) {
 
       <LinearGradient
         colors={[SCREEN_BACKGROUND, withOpacity(SCREEN_BACKGROUND, 0)]}
-        style={[styles.topArea, { height: topAreaHeight, paddingTop: insets.top }]}
+        style={[styles.topArea, { height: topAreaHeight, paddingTop: insets.top + unit[20] }]}
       >
         <BackButton />
       </LinearGradient>
@@ -306,18 +306,18 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    justifyContent: 'center',
     paddingHorizontal: unit[20],
     pointerEvents: 'box-none',
   },
 
+  // 시안 TopBarBackButton: 32px, radius 4
   backButton: {
-    width: unit[40],
-    height: unit[40],
+    width: unit[32],
+    height: unit[32],
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.s,
-    backgroundColor: componentTokens.button.secondary.background.default,
+    borderRadius: unit[4],
+    backgroundColor: componentTokens.topBar.background.default,
   },
 
   header: {
