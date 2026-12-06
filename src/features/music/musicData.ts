@@ -1,5 +1,12 @@
 import type { ImageSourcePropType } from 'react-native';
 
+import {
+  DEMO_PUBLIC_RECORDS,
+  DEMO_RECORDS,
+  type MyRecord,
+  type PublicRecord,
+} from '@/features/record/recordData';
+
 export type MusicDetailMode = 'album' | 'track';
 
 export type MusicRecord = {
@@ -51,13 +58,6 @@ export const EMPTY_MUSIC_DETAIL: MusicDetail = {
   otherRecords: [],
 };
 
-const COMMENT = `일본 여행하면서 정말 많이 들었던 노래.
-낯선 거리에서 이 노래를 들을 때마다 괜히
-마음이 더 몽글해졌던 것 같아.
-지금도 이 노래를 들으면 그때가 바로 떠오른다.`;
-
-const DATE = '2026.09.03';
-
 const INFO = {
   title: 'I really want to stay at your house',
   artist: 'Rosa Walton & Hallie Coggins',
@@ -77,17 +77,21 @@ const ALBUM_TRACKS = {
   ],
 };
 
-const MY_RECORDS: MusicRecord[] = [
-  { id: 'my-1', comment: COMMENT, date: DATE },
-  { id: 'my-2', rating: 4, date: DATE },
-  { id: 'my-3', rating: 4, comment: COMMENT, date: DATE },
-];
+// 상세화면 항목과 기록 상세 내용이 같도록 기록 목데이터에서 가져온다
+const toMusicRecord = (record: MyRecord | PublicRecord): MusicRecord => ({
+  id: record.id,
+  rating: record.rating || undefined,
+  comment: record.comment,
+  date: record.createdAt,
+});
 
-const OTHER_RECORDS: OtherMusicRecord[] = [
-  { id: 'other-1', nickname: 'Nickname', comment: COMMENT, date: DATE },
-  { id: 'other-2', nickname: 'Nickname', rating: 4, comment: COMMENT, date: DATE },
-  { id: 'other-3', nickname: 'Nickname', rating: 4, date: DATE },
-];
+const MY_RECORDS = DEMO_RECORDS.map(toMusicRecord);
+
+const OTHER_RECORDS: OtherMusicRecord[] = DEMO_PUBLIC_RECORDS.map((record) => ({
+  ...toMusicRecord(record),
+  nickname: record.nickname,
+  profileImage: record.profileImage,
+}));
 
 // id 1은 내 기록 있음, 그 외는 내 기록 없음
 function getDemoMusicDetail(mode: MusicDetailMode, id: string): MusicDetail {

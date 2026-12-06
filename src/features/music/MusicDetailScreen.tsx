@@ -107,7 +107,15 @@ export function Artwork({ detail, showLyrics }: { detail: MusicDetail; showLyric
   );
 }
 
-function MusicHeader({ detail, mode }: { detail: MusicDetail; mode: MusicDetailMode }) {
+function MusicHeader({
+  detail,
+  mode,
+  musicId,
+}: {
+  detail: MusicDetail;
+  mode: MusicDetailMode;
+  musicId: string;
+}) {
   return (
     <View style={styles.header}>
       <Artwork detail={detail} showLyrics={mode === 'track'} />
@@ -129,6 +137,7 @@ function MusicHeader({ detail, mode }: { detail: MusicDetail; mode: MusicDetailM
 
       <Pressable
         style={({ pressed }) => [styles.recordButton, pressed && styles.recordButtonPressed]}
+        onPress={() => router.push({ pathname: '/record/create', params: { mode, musicId } })}
         accessibilityRole="button"
       >
         <Text style={styles.recordButtonLabel}>
@@ -141,7 +150,11 @@ function MusicHeader({ detail, mode }: { detail: MusicDetail; mode: MusicDetailM
 
 function TrackItem({ track }: { track: Track }) {
   return (
-    <Pressable style={styles.trackItem} accessibilityRole="button">
+    <Pressable
+      style={styles.trackItem}
+      onPress={() => router.push({ pathname: '/music/track/[id]', params: { id: track.id } })}
+      accessibilityRole="button"
+    >
       <View style={styles.trackContent}>
         <Text style={styles.trackTitle}>{`${track.number}.`}</Text>
         <Text style={styles.trackTitle} numberOfLines={1}>
@@ -180,13 +193,17 @@ export function MyRecordItem({ record }: { record: MusicRecord }) {
   const tokens = recordTokens.myRecordItem.text;
 
   return (
-    <View style={styles.myRecord}>
+    <Pressable
+      style={styles.myRecord}
+      onPress={() => router.push({ pathname: '/record/[id]', params: { id: record.id } })}
+      accessibilityRole="button"
+    >
       {record.rating !== undefined && <Rating value={record.rating} />}
       {!!record.comment && (
         <Text style={[styles.recordComment, { color: tokens.content }]}>{record.comment}</Text>
       )}
       <Text style={[styles.recordDate, { color: tokens.date }]}>{record.date}</Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -210,7 +227,11 @@ export function OtherRecordItem({ record }: { record: OtherMusicRecord }) {
   const tokens = recordTokens.othersRecordItem.text;
 
   return (
-    <View style={styles.otherRecord}>
+    <Pressable
+      style={styles.otherRecord}
+      onPress={() => router.push({ pathname: '/record/public/[id]', params: { id: record.id } })}
+      accessibilityRole="button"
+    >
       <Avatar source={record.profileImage} />
       <View style={styles.otherRecordContent}>
         <View style={styles.authorRow}>
@@ -222,11 +243,19 @@ export function OtherRecordItem({ record }: { record: OtherMusicRecord }) {
         )}
         <Text style={[styles.recordDate, { color: tokens.date }]}>{record.date}</Text>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
-function RecordSectionHeader({ title, count }: { title: string; count: number }) {
+function RecordSectionHeader({
+  title,
+  count,
+  onViewAll,
+}: {
+  title: string;
+  count: number;
+  onViewAll: () => void;
+}) {
   return (
     <View style={styles.sectionHeader}>
       <View style={styles.sectionTitleGroup}>
@@ -236,7 +265,7 @@ function RecordSectionHeader({ title, count }: { title: string; count: number })
         </Text>
       </View>
 
-      <Pressable style={styles.viewAll} accessibilityRole="button">
+      <Pressable style={styles.viewAll} onPress={onViewAll} accessibilityRole="button">
         <Text style={styles.viewAllText}>전체보기</Text>
         <ChevronRightSmIcon size={20} color={sectionHeader.icon.default} />
       </Pressable>
@@ -254,6 +283,12 @@ export default function MusicDetailScreen({ mode }: { mode: MusicDetailMode }) {
   const detail = getMusicDetail(mode, id);
   const topAreaHeight = insets.top + TOP_BAR_HEIGHT;
 
+  const openRecordList = (type: 'mine' | 'others') =>
+    router.push({
+      pathname: mode === 'album' ? '/music/album/[id]/records' : '/music/track/[id]/records',
+      params: { id, type },
+    });
+
   return (
     <View style={styles.screen}>
       <StatusBar style="dark" />
@@ -265,12 +300,16 @@ export default function MusicDetailScreen({ mode }: { mode: MusicDetailMode }) {
         }}
         showsVerticalScrollIndicator={false}
       >
-        <MusicHeader detail={detail} mode={mode} />
+        <MusicHeader detail={detail} mode={mode} musicId={id} />
 
         {detail.tracks.length > 0 && <TrackSection detail={detail} />}
 
         <View style={styles.area} />
-        <RecordSectionHeader title="나의 기록" count={detail.myRecordCount} />
+        <RecordSectionHeader
+          title="나의 기록"
+          count={detail.myRecordCount}
+          onViewAll={() => openRecordList('mine')}
+        />
         {detail.myRecords.length > 0 ? (
           detail.myRecords
             .slice(0, MY_RECORD_PREVIEW_LIMIT)
@@ -280,7 +319,11 @@ export default function MusicDetailScreen({ mode }: { mode: MusicDetailMode }) {
         )}
 
         <View style={styles.area} />
-        <RecordSectionHeader title="타인의 기록" count={detail.otherRecordCount} />
+        <RecordSectionHeader
+          title="타인의 기록"
+          count={detail.otherRecordCount}
+          onViewAll={() => openRecordList('others')}
+        />
         {detail.otherRecords.length > 0 ? (
           detail.otherRecords.slice(0, OTHER_RECORD_PREVIEW_LIMIT).map((record, index) => (
             <View key={record.id}>

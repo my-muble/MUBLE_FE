@@ -23,7 +23,7 @@ export type MyRecord = RecordDraft & {
 export const EMPTY_DRAFT: RecordDraft = { rating: 0, comment: '', isPrivate: false };
 
 // API 연동 전까지 목데이터 사용
-const DEMO_RECORDS: MyRecord[] = [
+export const DEMO_RECORDS: MyRecord[] = [
   {
     id: '1',
     mode: 'album',
@@ -78,7 +78,7 @@ export type PublicRecord = {
   createdAt: string;
 };
 
-const DEMO_PUBLIC_RECORDS: PublicRecord[] = [
+export const DEMO_PUBLIC_RECORDS: PublicRecord[] = [
   {
     id: 'other-1',
     mode: 'track',
@@ -96,6 +96,15 @@ const DEMO_PUBLIC_RECORDS: PublicRecord[] = [
     nickname: 'Nickname',
     rating: 0,
     comment: '별점 없이 남긴 기록',
+    createdAt: '2026.09.03',
+  },
+  {
+    id: 'other-3',
+    mode: 'track',
+    musicId: '1',
+    nickname: 'Nickname',
+    rating: 4,
+    comment: '',
     createdAt: '2026.09.03',
   },
 ];
