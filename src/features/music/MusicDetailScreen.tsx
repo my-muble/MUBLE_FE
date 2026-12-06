@@ -1,7 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -10,7 +11,7 @@ import {
   ChevronRightSmIcon,
   LyricsIcon,
 } from '@/components/common/icons';
-import { Bone, useDemoLoading } from '@/components/common/Skeleton';
+import { Bone } from '@/components/common/Skeleton';
 import { RatingStars } from '@/features/record/RatingInput';
 import { OtherRecordItemSkeleton } from '@/features/record/RecordSkeleton';
 import {
@@ -22,8 +23,9 @@ import {
   withOpacity,
 } from '@/styles';
 
+import { getMusicDetail, getMusicRecords, resolveMusicId } from './api/musicApi';
 import {
-  getMusicDetail,
+  useLoad,
   type MusicDetail,
   type MusicDetailMode,
   type MusicRecord,
@@ -75,7 +77,13 @@ export function BackButton({ onPress = goBack }: { onPress?: () => void }) {
   );
 }
 
-export function Artwork({ detail, showLyrics }: { detail: MusicDetail; showLyrics: boolean }) {
+export function Artwork({
+  artwork,
+  showLyrics,
+}: {
+  artwork: MusicDetail['artwork'];
+  showLyrics: boolean;
+}) {
   return (
     <View style={styles.artwork}>
       <Image source={require('@/assets/images/vinyl.png')} style={styles.vinyl} />
@@ -86,8 +94,8 @@ export function Artwork({ detail, showLyrics }: { detail: MusicDetail; showLyric
 
       <View style={styles.coverShadow}>
         <View style={styles.cover}>
-          {detail.artwork ? (
-            <Image source={detail.artwork} resizeMode="cover" style={styles.coverImage} />
+          {artwork ? (
+            <Image source={artwork} resizeMode="cover" style={styles.coverImage} />
           ) : (
             <LyricsIcon size={48} color={color.icon.disabled} />
           )}
@@ -120,7 +128,7 @@ function MusicHeader({
 }) {
   return (
     <View style={styles.header}>
-      <Artwork detail={detail} showLyrics={mode === 'track'} />
+      <Artwork artwork={detail.artwork} showLyrics={mode === 'track'} />
 
       <View style={styles.info}>
         <Text style={styles.title}>{detail.title}</Text>
@@ -128,12 +136,16 @@ function MusicHeader({
           <Text style={styles.artist} numberOfLines={1}>
             {detail.artist}
           </Text>
-          <Text style={styles.albumTitle} numberOfLines={1}>
-            {detail.albumTitle}
-          </Text>
-          <Text style={styles.releaseDate} numberOfLines={1}>
-            {detail.releaseDate}
-          </Text>
+          {!!detail.albumTitle && (
+            <Text style={styles.albumTitle} numberOfLines={1}>
+              {detail.albumTitle}
+            </Text>
+          )}
+          {!!detail.releaseDate && (
+            <Text style={styles.releaseDate} numberOfLines={1}>
+              {detail.releaseDate}
+            </Text>
+          )}
         </View>
       </View>
 
@@ -156,12 +168,38 @@ function RecordButton({ mode, musicId }: { mode: MusicDetailMode; musicId: strin
   );
 }
 
-function TrackItem({ track }: { track: Track }) {
+function TrackItem({ track, albumId }: { track: Track; albumId: string }) {
+  const [resolving, setResolving] = useState(false);
+  const recordingId = track.recordingId;
+
+  // 수록곡은 MusicBrainz ID만 있어 내부 곡 ID로 바꾼 뒤 이동. albumId를 넘겨야 이 앨범 기준 정보가 나온다
+  const openTrack = async () => {
+    if (!recordingId || resolving) return;
+    setResolving(true);
+    try {
+      const id = await resolveMusicId({
+        provider: 'MUSICBRAINZ',
+        idType: 'RECORDING',
+        id: recordingId,
+      });
+      router.push({ pathname: '/music/track/[id]', params: { id, albumId } });
+    } catch (error) {
+      Alert.alert(
+        '곡 정보를 불러오지 못했어요',
+        error instanceof Error ? error.message : undefined,
+      );
+    } finally {
+      setResolving(false);
+    }
+  };
+
   return (
     <Pressable
       style={styles.trackItem}
-      onPress={() => router.push({ pathname: '/music/track/[id]', params: { id: track.id } })}
+      onPress={openTrack}
+      disabled={!recordingId || resolving}
       accessibilityRole="button"
+      accessibilityState={{ disabled: !recordingId, busy: resolving }}
     >
       <View style={styles.trackContent}>
         <Text style={styles.trackTitle}>{`${track.number}.`}</Text>
@@ -175,15 +213,15 @@ function TrackItem({ track }: { track: Track }) {
   );
 }
 
-function TrackSection({ detail }: { detail: MusicDetail }) {
+function TrackSection({ detail, albumId }: { detail: MusicDetail; albumId: string }) {
   return (
     <>
       <View style={styles.area} />
       <Text style={styles.trackSummary}>
-        {`총 ${detail.tracks.length}곡  ${detail.totalDuration}`}
+        {`총 ${detail.trackCount}곡  ${detail.totalDuration}`.trim()}
       </Text>
       {detail.tracks.map((track) => (
-        <TrackItem key={track.id} track={track} />
+        <TrackItem key={track.key} track={track} albumId={albumId} />
       ))}
     </>
   );
@@ -288,6 +326,17 @@ export function EmptyRecords() {
   return <Text style={styles.emptyMessage}>아직 작성한 기록이 없어요.</Text>;
 }
 
+export function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <View style={styles.loadError}>
+      <Text style={styles.emptyMessage}>{message}</Text>
+      <Pressable onPress={onRetry} accessibilityRole="button">
+        <Text style={styles.retryText}>다시 시도</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 // 시안: 앨범상세 스켈레톤 (디자인 최종 > 4862:65242)
 const SKELETON_TRACK_COUNT = 4;
 const SKELETON_MY_RECORD_COUNT = 3;
@@ -358,9 +407,19 @@ function MusicDetailSkeleton({
 
 export default function MusicDetailScreen({ mode }: { mode: MusicDetailMode }) {
   const insets = useSafeAreaInsets();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const detail = getMusicDetail(mode, id);
-  const loading = useDemoLoading();
+  const { id, albumId } = useLocalSearchParams<{ id: string; albumId?: string }>();
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      const [detail, mine, others] = await Promise.all([
+        getMusicDetail(mode, id, albumId, signal),
+        getMusicRecords(id, 'mine', { limit: MY_RECORD_PREVIEW_LIMIT }, signal),
+        getMusicRecords(id, 'others', { limit: OTHER_RECORD_PREVIEW_LIMIT }, signal),
+      ]);
+      return { detail, mine, others };
+    },
+    [mode, id, albumId],
+  );
+  const { data, loading, error, reload } = useLoad(load);
   const topAreaHeight = insets.top + TOP_BAR_HEIGHT;
 
   const openRecordList = (type: 'mine' | 'others') =>
@@ -382,22 +441,22 @@ export default function MusicDetailScreen({ mode }: { mode: MusicDetailMode }) {
       >
         {loading ? (
           <MusicDetailSkeleton mode={mode} musicId={id} onViewAll={openRecordList} />
+        ) : error || !data ? (
+          <LoadError message={error ?? '음악 정보를 불러오지 못했어요.'} onRetry={reload} />
         ) : (
           <>
-            <MusicHeader detail={detail} mode={mode} musicId={id} />
+            <MusicHeader detail={data.detail} mode={mode} musicId={id} />
 
-            {detail.tracks.length > 0 && <TrackSection detail={detail} />}
+            {data.detail.tracks.length > 0 && <TrackSection detail={data.detail} albumId={id} />}
 
             <View style={styles.area} />
             <RecordSectionHeader
               title="나의 기록"
-              count={detail.myRecordCount}
+              count={data.mine.total}
               onViewAll={() => openRecordList('mine')}
             />
-            {detail.myRecords.length > 0 ? (
-              detail.myRecords
-                .slice(0, MY_RECORD_PREVIEW_LIMIT)
-                .map((record) => <MyRecordItem key={record.id} record={record} />)
+            {data.mine.records.length > 0 ? (
+              data.mine.records.map((record) => <MyRecordItem key={record.id} record={record} />)
             ) : (
               <EmptyRecords />
             )}
@@ -405,11 +464,11 @@ export default function MusicDetailScreen({ mode }: { mode: MusicDetailMode }) {
             <View style={styles.area} />
             <RecordSectionHeader
               title="타인의 기록"
-              count={detail.otherRecordCount}
+              count={data.others.total}
               onViewAll={() => openRecordList('others')}
             />
-            {detail.otherRecords.length > 0 ? (
-              detail.otherRecords.slice(0, OTHER_RECORD_PREVIEW_LIMIT).map((record, index) => (
+            {data.others.records.length > 0 ? (
+              data.others.records.map((record, index) => (
                 <View key={record.id}>
                   {index > 0 && <View style={styles.divider} />}
                   <OtherRecordItem record={record} />
@@ -729,5 +788,16 @@ const styles = StyleSheet.create({
     ...typography.body2,
     color: componentTokens.card.text.disabled,
     paddingHorizontal: unit[22],
+  },
+
+  loadError: {
+    alignItems: 'center',
+    gap: unit[12],
+    paddingVertical: unit[32],
+  },
+
+  retryText: {
+    ...typography.label1,
+    color: color.text.primary,
   },
 });

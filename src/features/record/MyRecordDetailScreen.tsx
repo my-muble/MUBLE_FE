@@ -9,7 +9,7 @@ import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { useDemoLoading } from '@/components/common/Skeleton';
 import { LockIcon, LockOpenIcon, MoreIcon, PencilIcon, TrashIcon } from '@/components/common/icons';
 import { Artwork, BackButton, goBack } from '@/features/music/MusicDetailScreen';
-import { getMusicDetail, type MusicDetailMode } from '@/features/music/musicData';
+import { useMusicDetail, type MusicDetailMode } from '@/features/music/musicData';
 import {
   componentTokens,
   primitiveTokens,
@@ -43,21 +43,21 @@ const RATING_STAR_SIZE = unit[16];
 const RATING_STAR_GAP = 2.667;
 
 export function MusicInfo({ mode, musicId }: { mode: MusicDetailMode; musicId: string }) {
-  const detail = getMusicDetail(mode, musicId);
+  const { data: detail } = useMusicDetail(mode, musicId);
 
   return (
     <View style={styles.musicInfo}>
       <View style={styles.artworkFrame}>
         <View style={styles.artworkScale}>
-          <Artwork detail={detail} showLyrics={false} />
+          <Artwork artwork={detail?.artwork} showLyrics={false} />
         </View>
       </View>
       <View style={styles.musicMetadata}>
         <Text style={styles.musicTitle} numberOfLines={1}>
-          {detail.title}
+          {detail?.title}
         </Text>
         <Text style={styles.musicArtist} numberOfLines={1}>
-          {detail.artist}
+          {detail?.artist}
         </Text>
       </View>
     </View>
