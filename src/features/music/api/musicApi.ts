@@ -3,6 +3,8 @@ import type { ImageSourcePropType } from 'react-native';
 import { env } from '@/constants/env';
 import { authStorage } from '@/features/auth/storage/authStorage';
 
+import type { RecordDetail, RecordDraft } from '@/features/record/recordData';
+
 import type {
   MusicDetail,
   MusicDetailMode,
@@ -358,4 +360,80 @@ export async function resolveMusicId(reference: MusicReference): Promise<string>
   }
 
   return String(data.musicId);
+}
+
+// ---- 기록 상세 / 작성 / 수정 / 삭제 ----
+
+function parseMusicType(value: unknown): MusicDetailMode {
+  if (value === 'ALBUM') return 'album';
+  if (value === 'TRACK') return 'track';
+  throw new Error('음악 타입 응답이 올바르지 않습니다.');
+}
+
+export async function getRecord(recordId: string, signal?: AbortSignal): Promise<RecordDetail> {
+  const data = await requestMusicData(`/api/records/${encodeURIComponent(recordId)}`, {}, signal);
+
+  if (
+    !isRecord(data) ||
+    !isPositiveId(data.recordId) ||
+    !isRecord(data.music) ||
+    !isPositiveId(data.music.musicId) ||
+    typeof data.isPrivate !== 'boolean' ||
+    typeof data.isOwner !== 'boolean'
+  ) {
+    throw new Error('기록 상세 응답 형식이 올바르지 않습니다.');
+  }
+
+  return {
+    id: String(data.recordId),
+    mode: parseMusicType(data.music.type),
+    musicId: String(data.music.musicId),
+    isOwner: data.isOwner,
+    nickname: optionalText(data.authorNickname) ?? '닉네임 미설정',
+    profileImage: toArtwork(data.authorProfileImageUrl),
+    // 화면에서는 0을 "별점 없음"으로 쓴다
+    rating: parseRating(data.rating) ?? 0,
+    comment: typeof data.content === 'string' ? data.content : '',
+    isPrivate: data.isPrivate,
+    createdAt: formatRecordDate(data.createdAt),
+    music: {
+      title: optionalText(data.music.title) ?? '음악 정보 없음',
+      artist: optionalText(data.music.artistName) ?? '아티스트 정보 없음',
+      artwork: toArtwork(data.music.coverImageUrl),
+    },
+  };
+}
+
+// 별점 0 → null, 공백뿐인 본문 → null (서버도 공백만 있으면 미입력으로 처리)
+function toRecordBody({ rating, comment, isPrivate }: RecordDraft) {
+  return {
+    rating: rating > 0 ? rating : null,
+    content: comment.trim() ? comment : null,
+    isPrivate,
+  };
+}
+
+// 재시도에는 같은 키, 새 작성에는 새 키를 써야 한다 (서버가 30일간 중복 작성을 막음)
+export async function createRecord(
+  musicId: string,
+  draft: RecordDraft,
+  idempotencyKey: string,
+): Promise<void> {
+  await requestMusicData('/api/records', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify({ musicId: Number(musicId), ...toRecordBody(draft) }),
+  });
+}
+
+export async function updateRecord(recordId: string, draft: RecordDraft): Promise<void> {
+  await requestMusicData(`/api/records/${encodeURIComponent(recordId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(toRecordBody(draft)),
+  });
+}
+
+export async function deleteRecord(recordId: string): Promise<void> {
+  await requestMusicData(`/api/records/${encodeURIComponent(recordId)}`, { method: 'DELETE' });
 }
