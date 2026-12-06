@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -7,7 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConfirmModal } from '@/components/common/ConfirmModal';
-import { LockIcon, LockOpenIcon } from '@/components/common/icons';
+import { LockIcon, LockOpenIcon, MoreIcon, PencilIcon, TrashIcon } from '@/components/common/icons';
 import { Artwork, BackButton, goBack } from '@/features/music/MusicDetailScreen';
 import { getMusicDetail } from '@/features/music/musicData';
 import {
@@ -29,6 +28,9 @@ const detailTokens = recordTokens.recordDetailContent;
 const SCREEN_BACKGROUND = color.background.secondary;
 const TOP_BAR_HEIGHT = unit[64];
 const TOP_BAR_BUTTON_SIZE = unit[32];
+// 시안: OverflowMenu top = 더보기 버튼 높이의 129.69% (버튼 아래 약 9.5px)
+const MENU_OFFSET_TOP = TOP_BAR_BUTTON_SIZE * 1.2969;
+const MENU_WIDTH = 124;
 
 // 시안 MusicInfo 아트워크 47.917 x 34.601 (상세 헤더 아트워크 243.58 x 175.89 축소)
 const ARTWORK_SCALE = 47.917 / 243.58;
@@ -60,22 +62,32 @@ function MusicInfo({ record }: { record: MyRecord }) {
   );
 }
 
+// 시안 TopBar/Menu > OverflowMenu
 function ActionMenu({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) {
   return (
     <View style={styles.menu} accessibilityRole="menu">
       <Pressable
-        style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]}
+        style={({ pressed }) => [
+          styles.menuItem,
+          styles.menuItemFirst,
+          pressed && styles.menuItemPressed,
+        ]}
         onPress={onEdit}
         accessibilityRole="menuitem"
       >
+        <PencilIcon />
         <Text style={styles.menuLabel}>수정</Text>
       </Pressable>
-      <View style={styles.menuDivider} />
       <Pressable
-        style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]}
+        style={({ pressed }) => [
+          styles.menuItem,
+          styles.menuItemLast,
+          pressed && styles.menuItemPressed,
+        ]}
         onPress={onDelete}
         accessibilityRole="menuitem"
       >
+        <TrashIcon />
         <Text style={styles.menuLabel}>삭제</Text>
       </Pressable>
     </View>
@@ -151,23 +163,15 @@ export default function MyRecordDetailScreen({ record }: { record: MyRecord }) {
           style={styles.topBarButton}
           onPress={() => setMenuOpen((open) => !open)}
           accessibilityRole="button"
-          accessibilityLabel="기록 설정"
+          accessibilityLabel="더보기"
           aria-expanded={menuOpen}
         >
-          <Image
-            source={require('@/assets/archive/date-settings.svg')}
-            style={styles.settingsIcon}
-          />
+          <MoreIcon />
         </Pressable>
       </LinearGradient>
 
       {menuOpen && (
-        <View
-          style={[
-            styles.menuAnchor,
-            { top: insets.top + unit[20] + TOP_BAR_BUTTON_SIZE + unit[4] },
-          ]}
-        >
+        <View style={[styles.menuAnchor, { top: insets.top + unit[20] + MENU_OFFSET_TOP }]}>
           <ActionMenu onEdit={handleEdit} onDelete={handleDelete} />
         </View>
       )}
@@ -210,11 +214,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: unit[4],
     backgroundColor: topBar.background.default,
-  },
-
-  settingsIcon: {
-    width: 19.832,
-    height: 20.1621,
   },
 
   musicInfo: {
@@ -285,39 +284,48 @@ const styles = StyleSheet.create({
     color: checkboxItem.text.title,
   },
 
-  // ponytail: 시안에 Action Menu 디자인이 없어 menu 토큰 기반으로 구성. 시안 확정 시 교체
   menuAnchor: {
     position: 'absolute',
     right: unit[20],
   },
 
   menu: {
-    minWidth: 120,
+    width: MENU_WIDTH,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: menu.list.border.default.default,
     borderRadius: unit[8],
-    backgroundColor: menu.list.background.default,
-    boxShadow: '0px 2px 2px rgba(17, 17, 19, 0.03), 1px 3px 20px rgba(17, 17, 19, 0.04)',
+    backgroundColor: menu.item.background.default,
+    boxShadow: '0px 2px 4px 0px rgba(17, 17, 19, 0.03), 1px 3px 40px 0px rgba(17, 17, 19, 0.04)',
   },
 
   menuItem: {
-    paddingHorizontal: unit[16],
-    paddingVertical: unit[12],
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: unit[20],
+    paddingLeft: unit[20],
+    paddingRight: unit[28],
     backgroundColor: menu.item.background.default,
+  },
+
+  menuItemFirst: {
+    paddingTop: unit[16],
+    paddingBottom: unit[8],
+    borderBottomWidth: 1,
+    borderBottomColor: menu.item.border.default,
+  },
+
+  menuItemLast: {
+    paddingTop: unit[8],
+    paddingBottom: unit[16],
   },
 
   menuItemPressed: {
     backgroundColor: menu.item.background.pressed,
   },
 
-  menuDivider: {
-    height: 1,
-    backgroundColor: menu.item.border.default,
-  },
-
   menuLabel: {
-    ...typography.body1,
+    ...typography.label1,
     color: menu.item.text.default,
   },
 });
