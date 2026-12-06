@@ -1,7 +1,16 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  type DimensionValue,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -135,16 +144,22 @@ function MusicHeader({
         </View>
       </View>
 
-      <Pressable
-        style={({ pressed }) => [styles.recordButton, pressed && styles.recordButtonPressed]}
-        onPress={() => router.push({ pathname: '/record/create', params: { mode, musicId } })}
-        accessibilityRole="button"
-      >
-        <Text style={styles.recordButtonLabel}>
-          {mode === 'album' ? '앨범 기록하기' : '곡 기록하기'}
-        </Text>
-      </Pressable>
+      <RecordButton mode={mode} musicId={musicId} />
     </View>
+  );
+}
+
+function RecordButton({ mode, musicId }: { mode: MusicDetailMode; musicId: string }) {
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.recordButton, pressed && styles.recordButtonPressed]}
+      onPress={() => router.push({ pathname: '/record/create', params: { mode, musicId } })}
+      accessibilityRole="button"
+    >
+      <Text style={styles.recordButtonLabel}>
+        {mode === 'album' ? '앨범 기록하기' : '곡 기록하기'}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -253,16 +268,19 @@ function RecordSectionHeader({
   onViewAll,
 }: {
   title: string;
-  count: number;
+  // 로딩 중에는 개수를 모르므로 생략
+  count?: number;
   onViewAll: () => void;
 }) {
   return (
     <View style={styles.sectionHeader}>
       <View style={styles.sectionTitleGroup}>
         <Text style={styles.sectionTitle}>{title}</Text>
-        <Text style={styles.sectionCount}>
-          {count >= MAX_DISPLAY_COUNT ? `${MAX_DISPLAY_COUNT}+` : count}
-        </Text>
+        {count !== undefined && (
+          <Text style={styles.sectionCount}>
+            {count >= MAX_DISPLAY_COUNT ? `${MAX_DISPLAY_COUNT}+` : count}
+          </Text>
+        )}
       </View>
 
       <Pressable style={styles.viewAll} onPress={onViewAll} accessibilityRole="button">
@@ -277,10 +295,112 @@ export function EmptyRecords() {
   return <Text style={styles.emptyMessage}>아직 작성한 기록이 없어요.</Text>;
 }
 
+// 시안: 앨범상세 스켈레톤 (디자인 최종 > 4862:65242)
+function Bone({
+  width,
+  height,
+  radius = unit[2],
+}: {
+  width: DimensionValue;
+  height: number;
+  radius?: number;
+}) {
+  return <View style={[styles.bone, { width, height, borderRadius: radius }]} />;
+}
+
+const SKELETON_TRACK_COUNT = 4;
+const SKELETON_MY_RECORD_COUNT = 3;
+// 첫 항목은 코멘트 없는 기록, 나머지는 코멘트 있는 기록
+const SKELETON_OTHER_RECORDS = [false, true, true];
+
+function MusicDetailSkeleton({
+  mode,
+  musicId,
+  onViewAll,
+}: {
+  mode: MusicDetailMode;
+  musicId: string;
+  onViewAll: (type: 'mine' | 'others') => void;
+}) {
+  return (
+    <View accessibilityLabel="불러오는 중" accessibilityState={{ busy: true }}>
+      <View style={[styles.header, styles.skeletonHeader]}>
+        <Bone width="100%" height={175} radius={unit[8]} />
+        <View style={styles.skeletonInfo}>
+          <Bone width="100%" height={unit[24]} radius={unit[4]} />
+          <View style={styles.skeletonMeta}>
+            <Bone width="100%" height={unit[16]} />
+            <Bone width="100%" height={unit[16]} />
+            <Bone width={80} height={unit[14]} />
+          </View>
+        </View>
+        <RecordButton mode={mode} musicId={musicId} />
+      </View>
+
+      {mode === 'album' && (
+        <>
+          <View style={styles.area} />
+          <View style={styles.skeletonTrackSummary} />
+          {Array.from({ length: SKELETON_TRACK_COUNT }, (_, index) => (
+            <View key={index} style={styles.trackItem}>
+              <Bone width={243} height={unit[24]} radius={unit[4]} />
+              <ChevronRightSmIcon />
+            </View>
+          ))}
+        </>
+      )}
+
+      <View style={styles.area} />
+      <RecordSectionHeader title="나의 기록" onViewAll={() => onViewAll('mine')} />
+      {Array.from({ length: SKELETON_MY_RECORD_COUNT }, (_, index) => (
+        <View key={index}>
+          {index > 0 && <View style={styles.divider} />}
+          <View style={styles.myRecord}>
+            <Bone width={56} height={unit[10]} />
+            <Bone width="100%" height={unit[16]} />
+            <Bone width={49} height={unit[12]} />
+          </View>
+        </View>
+      ))}
+
+      <View style={styles.area} />
+      <RecordSectionHeader title="타인의 기록" onViewAll={() => onViewAll('others')} />
+      {SKELETON_OTHER_RECORDS.map((hasComment, index) => (
+        <View key={index}>
+          {index > 0 && <View style={styles.divider} />}
+          <View style={styles.otherRecord}>
+            <Bone width={AVATAR_SIZE} height={AVATAR_SIZE} radius={AVATAR_SIZE / 2} />
+            <View style={styles.skeletonOtherContent}>
+              <Bone width={115} height={unit[14]} />
+              {hasComment && <Bone width="100%" height={84} />}
+              <Bone width={56} height={unit[10]} />
+            </View>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+// ponytail: API 연동 전 스켈레톤 확인용 지연. 연동 시 요청 로딩 상태로 교체
+const DEMO_LOADING_DELAY = 800;
+
+function useDemoLoading() {
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setLoading(false), DEMO_LOADING_DELAY);
+    return () => clearTimeout(timer);
+  }, []);
+
+  return loading;
+}
+
 export default function MusicDetailScreen({ mode }: { mode: MusicDetailMode }) {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const detail = getMusicDetail(mode, id);
+  const loading = useDemoLoading();
   const topAreaHeight = insets.top + TOP_BAR_HEIGHT;
 
   const openRecordList = (type: 'mine' | 'others') =>
@@ -300,39 +420,45 @@ export default function MusicDetailScreen({ mode }: { mode: MusicDetailMode }) {
         }}
         showsVerticalScrollIndicator={false}
       >
-        <MusicHeader detail={detail} mode={mode} musicId={id} />
-
-        {detail.tracks.length > 0 && <TrackSection detail={detail} />}
-
-        <View style={styles.area} />
-        <RecordSectionHeader
-          title="나의 기록"
-          count={detail.myRecordCount}
-          onViewAll={() => openRecordList('mine')}
-        />
-        {detail.myRecords.length > 0 ? (
-          detail.myRecords
-            .slice(0, MY_RECORD_PREVIEW_LIMIT)
-            .map((record) => <MyRecordItem key={record.id} record={record} />)
+        {loading ? (
+          <MusicDetailSkeleton mode={mode} musicId={id} onViewAll={openRecordList} />
         ) : (
-          <EmptyRecords />
-        )}
+          <>
+            <MusicHeader detail={detail} mode={mode} musicId={id} />
 
-        <View style={styles.area} />
-        <RecordSectionHeader
-          title="타인의 기록"
-          count={detail.otherRecordCount}
-          onViewAll={() => openRecordList('others')}
-        />
-        {detail.otherRecords.length > 0 ? (
-          detail.otherRecords.slice(0, OTHER_RECORD_PREVIEW_LIMIT).map((record, index) => (
-            <View key={record.id}>
-              {index > 0 && <View style={styles.divider} />}
-              <OtherRecordItem record={record} />
-            </View>
-          ))
-        ) : (
-          <EmptyRecords />
+            {detail.tracks.length > 0 && <TrackSection detail={detail} />}
+
+            <View style={styles.area} />
+            <RecordSectionHeader
+              title="나의 기록"
+              count={detail.myRecordCount}
+              onViewAll={() => openRecordList('mine')}
+            />
+            {detail.myRecords.length > 0 ? (
+              detail.myRecords
+                .slice(0, MY_RECORD_PREVIEW_LIMIT)
+                .map((record) => <MyRecordItem key={record.id} record={record} />)
+            ) : (
+              <EmptyRecords />
+            )}
+
+            <View style={styles.area} />
+            <RecordSectionHeader
+              title="타인의 기록"
+              count={detail.otherRecordCount}
+              onViewAll={() => openRecordList('others')}
+            />
+            {detail.otherRecords.length > 0 ? (
+              detail.otherRecords.slice(0, OTHER_RECORD_PREVIEW_LIMIT).map((record, index) => (
+                <View key={record.id}>
+                  {index > 0 && <View style={styles.divider} />}
+                  <OtherRecordItem record={record} />
+                </View>
+              ))
+            ) : (
+              <EmptyRecords />
+            )}
+          </>
         )}
       </ScrollView>
 
@@ -617,6 +743,35 @@ const styles = StyleSheet.create({
     height: 1,
     marginHorizontal: unit[20],
     backgroundColor: recordTokens.othersRecordItem.border.divider,
+  },
+
+  bone: {
+    backgroundColor: primitiveTokens.color.neutral[50],
+  },
+
+  // 시안 스켈레톤 MusicDetailHeader: gap 28
+  skeletonHeader: {
+    gap: 28,
+  },
+
+  skeletonInfo: {
+    alignSelf: 'stretch',
+    gap: unit[8],
+  },
+
+  skeletonMeta: {
+    width: 180,
+    gap: unit[4],
+  },
+
+  // 로딩 중에는 곡 수 / 재생 시간을 모르므로 높이만 유지
+  skeletonTrackSummary: {
+    height: typography.body1.lineHeight + unit[12] * 2,
+  },
+
+  skeletonOtherContent: {
+    flex: 1,
+    gap: unit[4],
   },
 
   emptyMessage: {
