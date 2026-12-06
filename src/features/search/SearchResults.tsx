@@ -112,7 +112,7 @@ function ResultRow({
 
   return (
     <Pressable
-      style={[styles.resultRow, (artist || album) && styles.largeResultRow]}
+      style={[styles.resultRow, artist && styles.largeResultRow, album && styles.albumResultRow]}
       onPress={onPress}
     >
       <Artwork item={item} size={size} circle={artist} />
@@ -132,6 +132,12 @@ function ResultRow({
 
         {album && typeof item.myRating === 'number' ? (
           <Text style={styles.myRating}>내 최근 별점 {item.myRating.toFixed(1)}</Text>
+        ) : null}
+
+        {album && item.releaseDate ? (
+          <Text style={styles.resultSubtitle} numberOfLines={1}>
+            {item.releaseDate.replace(/-/g, '.')}.
+          </Text>
         ) : null}
       </View>
 
@@ -415,7 +421,7 @@ const styles = StyleSheet.create({
   },
 
   resultRow: {
-    height: 54,
+    minHeight: 54,
     paddingLeft: 20,
     paddingRight: 16,
     paddingVertical: 6,
@@ -426,6 +432,11 @@ const styles = StyleSheet.create({
 
   largeResultRow: {
     height: 76,
+    gap: 12,
+  },
+
+  albumResultRow: {
+    minHeight: 76,
     gap: 12,
   },
 

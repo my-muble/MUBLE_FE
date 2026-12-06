@@ -22,6 +22,7 @@ export type SearchItem = {
   subtitle: string;
   artwork?: ImageSourcePropType;
   detail?: string;
+  releaseDate?: string;
   myRating: number | null;
 };
 
@@ -261,6 +262,7 @@ function parseSearchItem(value: unknown, kind: SearchKind): SearchItem {
     subtitle,
     detail,
     artwork: imageUrl ? { uri: imageUrl } : undefined,
+    releaseDate: kind === 'album' ? (optionalText(value.releaseDate) ?? undefined) : undefined,
     myRating,
   };
 }
