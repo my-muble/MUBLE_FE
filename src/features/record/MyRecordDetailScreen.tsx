@@ -6,6 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConfirmModal } from '@/components/common/ConfirmModal';
+import { useDemoLoading } from '@/components/common/Skeleton';
 import { LockIcon, LockOpenIcon, MoreIcon, PencilIcon, TrashIcon } from '@/components/common/icons';
 import { Artwork, BackButton, goBack } from '@/features/music/MusicDetailScreen';
 import { getMusicDetail, type MusicDetailMode } from '@/features/music/musicData';
@@ -19,6 +20,7 @@ import {
 
 import { RatingStars } from './RatingInput';
 import type { MyRecord } from './recordData';
+import { MusicInfoSkeleton, RecordDetailContentSkeleton } from './RecordSkeleton';
 
 const { unit } = primitiveTokens;
 const { color } = semanticTokens;
@@ -96,6 +98,7 @@ function ActionMenu({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => 
 
 export default function MyRecordDetailScreen({ record }: { record: MyRecord }) {
   const insets = useSafeAreaInsets();
+  const loading = useDemoLoading();
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
 
@@ -128,17 +131,25 @@ export default function MyRecordDetailScreen({ record }: { record: MyRecord }) {
         }}
         showsVerticalScrollIndicator={false}
       >
-        <MusicInfo mode={record.mode} musicId={record.musicId} />
+        {loading ? (
+          <MusicInfoSkeleton />
+        ) : (
+          <MusicInfo mode={record.mode} musicId={record.musicId} />
+        )}
 
         <View style={styles.area} />
 
-        <View style={styles.content}>
-          {record.rating > 0 && (
-            <RatingStars value={record.rating} size={RATING_STAR_SIZE} gap={RATING_STAR_GAP} />
-          )}
-          {record.comment.length > 0 && <Text style={styles.comment}>{record.comment}</Text>}
-          <Text style={styles.date}>{record.createdAt}</Text>
-        </View>
+        {loading ? (
+          <RecordDetailContentSkeleton variant="mine" />
+        ) : (
+          <View style={styles.content}>
+            {record.rating > 0 && (
+              <RatingStars value={record.rating} size={RATING_STAR_SIZE} gap={RATING_STAR_GAP} />
+            )}
+            {record.comment.length > 0 && <Text style={styles.comment}>{record.comment}</Text>}
+            <Text style={styles.date}>{record.createdAt}</Text>
+          </View>
+        )}
 
         <View style={styles.privacy}>
           {record.isPrivate ? <LockIcon /> : <LockOpenIcon />}
