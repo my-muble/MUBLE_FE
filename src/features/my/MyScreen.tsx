@@ -13,16 +13,16 @@ import {
   View,
 } from 'react-native';
 
-import { requestMyNickname } from '@/features/auth/api/socialLoginApi';
+import { requestMyProfile } from '@/features/auth/api/socialLoginApi';
 import { authStorage } from '@/features/auth/storage/authStorage';
-import { colors, typography } from '@/styles';
+import { colors, fontFamily, typography } from '@/styles';
 
 import { getMyRecordStats } from './api/myApi';
 import { MyAvatar, MyHeader } from './MyCommon';
 import {
+  applyMyProfile,
   getNicknameRevision,
   getMySessionGeneration,
-  setMyNickname,
   useMyProfile,
   type MyStatistics,
   type RatingBin,
@@ -296,6 +296,7 @@ function RatingDistributionCard({ statistics }: { statistics: MyStatistics }) {
 
 export default function MyScreen() {
   const profile = useMyProfile();
+  const { museId } = profile;
 
   const [mode, setMode] = useState<StatisticsMode>('all');
 
@@ -337,10 +338,8 @@ export default function MyScreen() {
           const token = await authStorage.getAccessToken();
           if (!token?.trim()) throw new Error('로그인 정보가 없습니다.');
 
-          const nickname = await requestMyNickname(token, signal);
-          if (isCurrent() && nicknameRevision === getNicknameRevision()) {
-            setMyNickname(nickname);
-          }
+          const data = await requestMyProfile(token, signal);
+          if (isCurrent()) applyMyProfile(data, nicknameRevision);
         } catch (error) {
           if (isCurrent()) {
             setProfileError(
@@ -408,9 +407,9 @@ export default function MyScreen() {
                     : '닉네임 미설정')}
             </Text>
 
-            {profile.handle ? (
-              <Text style={styles.handle} numberOfLines={1}>
-                {profile.handle}
+            {museId ? (
+              <Text style={styles.museId} numberOfLines={1}>
+                {`@${museId}`}
               </Text>
             ) : null}
 
@@ -512,8 +511,9 @@ const styles = StyleSheet.create({
     color: colors.gray[900],
   },
 
-  handle: {
+  museId: {
     ...typography.body2,
+    fontFamily: fontFamily.regular,
     color: colors.gray[300],
   },
 

@@ -16,7 +16,7 @@ export type MyStatistics = {
 
 export type MyProfile = {
   nickname: string;
-  handle: string;
+  museId: string | null;
   photoUri: string | null;
 };
 
@@ -26,7 +26,7 @@ let nicknameSaveId = 0;
 
 let profile: MyProfile = {
   nickname: '',
-  handle: '',
+  museId: null,
   photoUri: null,
 };
 
@@ -75,6 +75,20 @@ export function setMyNickname(nickname: string | null) {
   notify();
 }
 
+export function applyMyProfile(
+  data: { nickname: string | null; museId: string | null },
+  requestedNicknameRevision: number,
+) {
+  profile = { ...profile, museId: data.museId };
+
+  if (requestedNicknameRevision === nicknameRevision) {
+    setMyNickname(data.nickname);
+    return;
+  }
+
+  notify();
+}
+
 export function updateMyNickname(nickname: string) {
   const value = nickname.trim();
   if (value) setMyNickname(value);
@@ -89,7 +103,7 @@ export function resetMyProfile() {
   sessionGeneration += 1;
   profile = {
     nickname: '',
-    handle: '',
+    museId: null,
     photoUri: null,
   };
   notify();
