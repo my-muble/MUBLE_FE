@@ -380,17 +380,13 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
   };
 
   const handleItemPress = (item: SearchItem) => {
-    if (item.kind === 'song') {
-      router.push({
-        pathname: '/music/track/[id]',
-        params: { id: item.reference.id },
-      });
-    } else if (item.kind === 'album') {
-      router.push({
-        pathname: '/music/album/[id]',
-        params: { id: item.reference.id },
-      });
-    }
+    if (item.kind === 'artist' || navigationInProgress.current) return;
+
+    navigationInProgress.current = true;
+    router.push({
+      pathname: item.kind === 'song' ? '/music/track/[id]' : '/music/album/[id]',
+      params: { id: item.reference.id },
+    });
   };
 
   const handleLoadMore = async () => {
@@ -630,7 +626,9 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
                     <Pressable
                       key={item.id}
                       style={styles.previewRow}
-                      onPress={() => submitSearch(item.title)}
+                      disabled={item.kind === 'artist'}
+                      accessibilityRole={item.kind === 'artist' ? undefined : 'button'}
+                      onPress={() => handleItemPress(item)}
                     >
                       <View style={styles.previewArtwork}>
                         {item.artwork ? (
@@ -660,7 +658,9 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
                         </Text>
                       </View>
 
-                      <Ionicons name="chevron-forward" size={20} color={colors.gray[500]} />
+                      {item.kind !== 'artist' ? (
+                        <Ionicons name="chevron-forward" size={20} color={colors.gray[500]} />
+                      ) : null}
                     </Pressable>
                   ))}
                 </View>
