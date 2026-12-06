@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { LockIcon, LockOpenIcon, MoreIcon, PencilIcon, TrashIcon } from '@/components/common/icons';
 import { Artwork, BackButton, goBack } from '@/features/music/MusicDetailScreen';
-import { getMusicDetail } from '@/features/music/musicData';
+import { getMusicDetail, type MusicDetailMode } from '@/features/music/musicData';
 import {
   componentTokens,
   primitiveTokens,
@@ -40,8 +40,8 @@ const ARTWORK_HEIGHT = 34.601;
 const RATING_STAR_SIZE = unit[16];
 const RATING_STAR_GAP = 2.667;
 
-function MusicInfo({ record }: { record: MyRecord }) {
-  const detail = getMusicDetail(record.mode, record.musicId);
+export function MusicInfo({ mode, musicId }: { mode: MusicDetailMode; musicId: string }) {
+  const detail = getMusicDetail(mode, musicId);
 
   return (
     <View style={styles.musicInfo}>
@@ -128,7 +128,7 @@ export default function MyRecordDetailScreen({ record }: { record: MyRecord }) {
         }}
         showsVerticalScrollIndicator={false}
       >
-        <MusicInfo record={record} />
+        <MusicInfo mode={record.mode} musicId={record.musicId} />
 
         <View style={styles.area} />
 
