@@ -136,7 +136,7 @@ export default function RecordFormScreen({ mode, musicId, initialDraft }: Record
 
           <View style={styles.form}>
             <Text style={styles.formLabel}>
-              {mode === 'album' ? '앨범 기록 작성' : '기록 작성'}
+              {mode === 'album' ? '앨범 기록 작성' : '곡 기록 작성'}
             </Text>
             <View style={styles.commentField}>
               <TextInput
