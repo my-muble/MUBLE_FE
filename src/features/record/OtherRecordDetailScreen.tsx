@@ -4,8 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { StarIcon } from '@/components/common/icons';
-import { useDemoLoading } from '@/components/common/Skeleton';
-import { Avatar, BackButton } from '@/features/music/MusicDetailScreen';
+import { Avatar, BackButton, LoadError } from '@/features/music/MusicDetailScreen';
 import {
   componentTokens,
   primitiveTokens,
@@ -14,8 +13,7 @@ import {
   withOpacity,
 } from '@/styles';
 
-import { MusicInfo } from './MyRecordDetailScreen';
-import type { PublicRecord } from './recordData';
+import { MusicInfo, useRecordDetail } from './MyRecordDetailScreen';
 import { MusicInfoSkeleton, RecordDetailContentSkeleton } from './RecordSkeleton';
 
 const { unit, color: palette } = primitiveTokens;
@@ -35,10 +33,10 @@ function RatingBadge({ rating }: { rating: number }) {
 }
 
 // 타인의 공개 기록 상세. 수정 / 삭제 메뉴 없음
-export default function OtherRecordDetailScreen({ record }: { record: PublicRecord }) {
+export default function OtherRecordDetailScreen({ id }: { id: string }) {
   const insets = useSafeAreaInsets();
   const topAreaHeight = insets.top + TOP_BAR_HEIGHT;
-  const loading = useDemoLoading();
+  const { data: record, loading, error, reload } = useRecordDetail(id);
 
   return (
     <View style={styles.screen}>
@@ -52,27 +50,31 @@ export default function OtherRecordDetailScreen({ record }: { record: PublicReco
         showsVerticalScrollIndicator={false}
       >
         {loading ? (
-          <MusicInfoSkeleton />
+          <>
+            <MusicInfoSkeleton />
+            <View style={styles.area} />
+            <RecordDetailContentSkeleton variant="others" />
+          </>
+        ) : error || !record ? (
+          <LoadError message={error ?? '기록을 불러오지 못했어요.'} onRetry={reload} />
         ) : (
-          <MusicInfo mode={record.mode} musicId={record.musicId} />
-        )}
+          <>
+            <MusicInfo music={record.music} />
 
-        <View style={styles.area} />
+            <View style={styles.area} />
 
-        {loading ? (
-          <RecordDetailContentSkeleton variant="others" />
-        ) : (
-          <View style={styles.content}>
-            <View style={styles.authorInfo}>
-              <View style={styles.author}>
-                <Avatar source={record.profileImage} size={AVATAR_SIZE} />
-                <Text style={styles.nickname}>{record.nickname}</Text>
+            <View style={styles.content}>
+              <View style={styles.authorInfo}>
+                <View style={styles.author}>
+                  <Avatar source={record.profileImage} size={AVATAR_SIZE} />
+                  <Text style={styles.nickname}>{record.nickname}</Text>
+                </View>
+                {record.rating > 0 && <RatingBadge rating={record.rating} />}
               </View>
-              {record.rating > 0 && <RatingBadge rating={record.rating} />}
+              {record.comment.length > 0 && <Text style={styles.comment}>{record.comment}</Text>}
+              <Text style={styles.date}>{record.createdAt}</Text>
             </View>
-            {record.comment.length > 0 && <Text style={styles.comment}>{record.comment}</Text>}
-            <Text style={styles.date}>{record.createdAt}</Text>
-          </View>
+          </>
         )}
       </ScrollView>
 
