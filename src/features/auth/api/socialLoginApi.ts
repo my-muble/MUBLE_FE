@@ -135,10 +135,10 @@ export async function requestSocialLogin(
   return parseAuthTokens(body);
 }
 
-export async function requestMyNickname(
+export async function requestMyProfile(
   accessToken: string,
   signal?: AbortSignal,
-): Promise<string | null> {
+): Promise<{ nickname: string | null; museId: string | null }> {
   const { response, body } = await requestJson('/api/users/me', {
     signal,
     headers: { Authorization: `Bearer ${accessToken}` },
@@ -148,11 +148,22 @@ export async function requestMyNickname(
     throw new Error(getFailureMessage(body) ?? '내 정보를 확인하지 못했습니다.');
   }
 
-  const { nickname } = body.data;
+  const { nickname, museId } = body.data;
   if (nickname !== null && typeof nickname !== 'string') {
     throw new Error('내 정보 응답 형식이 올바르지 않습니다.');
   }
 
+  return {
+    nickname,
+    museId: typeof museId === 'string' && /^MUSE-[0-9]{5}$/.test(museId) ? museId : null,
+  };
+}
+
+export async function requestMyNickname(
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  const { nickname } = await requestMyProfile(accessToken, signal);
   return nickname;
 }
 
