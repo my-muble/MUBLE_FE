@@ -1,16 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
-import {
-  type DimensionValue,
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -19,7 +10,9 @@ import {
   ChevronRightSmIcon,
   LyricsIcon,
 } from '@/components/common/icons';
+import { Bone, useDemoLoading } from '@/components/common/Skeleton';
 import { RatingStars } from '@/features/record/RatingInput';
+import { OtherRecordItemSkeleton } from '@/features/record/RecordSkeleton';
 import {
   componentTokens,
   primitiveTokens,
@@ -296,18 +289,6 @@ export function EmptyRecords() {
 }
 
 // 시안: 앨범상세 스켈레톤 (디자인 최종 > 4862:65242)
-function Bone({
-  width,
-  height,
-  radius = unit[2],
-}: {
-  width: DimensionValue;
-  height: number;
-  radius?: number;
-}) {
-  return <View style={[styles.bone, { width, height, borderRadius: radius }]} />;
-}
-
 const SKELETON_TRACK_COUNT = 4;
 const SKELETON_MY_RECORD_COUNT = 3;
 // 첫 항목은 코멘트 없는 기록, 나머지는 코멘트 있는 기록
@@ -368,32 +349,11 @@ function MusicDetailSkeleton({
       {SKELETON_OTHER_RECORDS.map((hasComment, index) => (
         <View key={index}>
           {index > 0 && <View style={styles.divider} />}
-          <View style={styles.otherRecord}>
-            <Bone width={AVATAR_SIZE} height={AVATAR_SIZE} radius={AVATAR_SIZE / 2} />
-            <View style={styles.skeletonOtherContent}>
-              <Bone width={115} height={unit[14]} />
-              {hasComment && <Bone width="100%" height={84} />}
-              <Bone width={56} height={unit[10]} />
-            </View>
-          </View>
+          <OtherRecordItemSkeleton comment={hasComment} />
         </View>
       ))}
     </View>
   );
-}
-
-// ponytail: API 연동 전 스켈레톤 확인용 지연. 연동 시 요청 로딩 상태로 교체
-const DEMO_LOADING_DELAY = 800;
-
-function useDemoLoading() {
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setLoading(false), DEMO_LOADING_DELAY);
-    return () => clearTimeout(timer);
-  }, []);
-
-  return loading;
 }
 
 export default function MusicDetailScreen({ mode }: { mode: MusicDetailMode }) {
@@ -745,10 +705,6 @@ const styles = StyleSheet.create({
     backgroundColor: recordTokens.othersRecordItem.border.divider,
   },
 
-  bone: {
-    backgroundColor: primitiveTokens.color.neutral[50],
-  },
-
   // 시안 스켈레톤 MusicDetailHeader: gap 28
   skeletonHeader: {
     gap: 28,
@@ -767,11 +723,6 @@ const styles = StyleSheet.create({
   // 로딩 중에는 곡 수 / 재생 시간을 모르므로 높이만 유지
   skeletonTrackSummary: {
     height: typography.body1.lineHeight + unit[12] * 2,
-  },
-
-  skeletonOtherContent: {
-    flex: 1,
-    gap: unit[4],
   },
 
   emptyMessage: {

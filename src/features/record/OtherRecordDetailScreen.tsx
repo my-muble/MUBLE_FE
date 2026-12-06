@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { StarIcon } from '@/components/common/icons';
+import { useDemoLoading } from '@/components/common/Skeleton';
 import { Avatar, BackButton } from '@/features/music/MusicDetailScreen';
 import {
   componentTokens,
@@ -15,6 +16,7 @@ import {
 
 import { MusicInfo } from './MyRecordDetailScreen';
 import type { PublicRecord } from './recordData';
+import { MusicInfoSkeleton, RecordDetailContentSkeleton } from './RecordSkeleton';
 
 const { unit, color: palette } = primitiveTokens;
 const detailTokens = componentTokens.record.recordDetailContent;
@@ -36,6 +38,7 @@ function RatingBadge({ rating }: { rating: number }) {
 export default function OtherRecordDetailScreen({ record }: { record: PublicRecord }) {
   const insets = useSafeAreaInsets();
   const topAreaHeight = insets.top + TOP_BAR_HEIGHT;
+  const loading = useDemoLoading();
 
   return (
     <View style={styles.screen}>
@@ -48,21 +51,29 @@ export default function OtherRecordDetailScreen({ record }: { record: PublicReco
         }}
         showsVerticalScrollIndicator={false}
       >
-        <MusicInfo mode={record.mode} musicId={record.musicId} />
+        {loading ? (
+          <MusicInfoSkeleton />
+        ) : (
+          <MusicInfo mode={record.mode} musicId={record.musicId} />
+        )}
 
         <View style={styles.area} />
 
-        <View style={styles.content}>
-          <View style={styles.authorInfo}>
-            <View style={styles.author}>
-              <Avatar source={record.profileImage} size={AVATAR_SIZE} />
-              <Text style={styles.nickname}>{record.nickname}</Text>
+        {loading ? (
+          <RecordDetailContentSkeleton variant="others" />
+        ) : (
+          <View style={styles.content}>
+            <View style={styles.authorInfo}>
+              <View style={styles.author}>
+                <Avatar source={record.profileImage} size={AVATAR_SIZE} />
+                <Text style={styles.nickname}>{record.nickname}</Text>
+              </View>
+              {record.rating > 0 && <RatingBadge rating={record.rating} />}
             </View>
-            {record.rating > 0 && <RatingBadge rating={record.rating} />}
+            {record.comment.length > 0 && <Text style={styles.comment}>{record.comment}</Text>}
+            <Text style={styles.date}>{record.createdAt}</Text>
           </View>
-          {record.comment.length > 0 && <Text style={styles.comment}>{record.comment}</Text>}
-          <Text style={styles.date}>{record.createdAt}</Text>
-        </View>
+        )}
       </ScrollView>
 
       <LinearGradient
