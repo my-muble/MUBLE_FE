@@ -409,7 +409,7 @@ const styles = StyleSheet.create({
   },
 
   headerRow: {
-    height: 68,
+    height: 72,
     paddingLeft: 10,
     paddingRight: 20,
     paddingTop: 20,
