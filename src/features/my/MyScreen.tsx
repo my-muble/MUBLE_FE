@@ -15,7 +15,7 @@ import {
 
 import { requestMyProfile } from '@/features/auth/api/socialLoginApi';
 import { authStorage } from '@/features/auth/storage/authStorage';
-import { colors, fontFamily, typography } from '@/styles';
+import { colors, typography } from '@/styles';
 
 import { getMyRecordStats } from './api/myApi';
 import { MyAvatar, MyHeader } from './MyCommon';
@@ -513,8 +513,7 @@ const styles = StyleSheet.create({
 
   museId: {
     ...typography.body2,
-    fontFamily: fontFamily.regular,
-    color: colors.gray[300],
+    color: colors.gray[500],
   },
 
   sectionHeading: {

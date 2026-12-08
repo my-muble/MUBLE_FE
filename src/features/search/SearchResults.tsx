@@ -344,7 +344,7 @@ export default function SearchResults({
 
 const styles = StyleSheet.create({
   tabBar: {
-    height: 45,
+    height: 46,
     paddingHorizontal: layout.screenPaddingHorizontal,
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -354,7 +354,7 @@ const styles = StyleSheet.create({
 
   tab: {
     minWidth: 52,
-    height: 45,
+    height: 46,
     paddingHorizontal: 12,
     alignItems: 'center',
     justifyContent: 'center',
