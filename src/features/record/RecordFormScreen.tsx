@@ -19,7 +19,7 @@ import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { CheckboxIcon } from '@/components/common/icons';
 import { Toast } from '@/components/common/Toast';
 import { Artwork, BackButton, goBack } from '@/features/music/MusicDetailScreen';
-import { getMusicDetail, type MusicDetailMode } from '@/features/music/musicData';
+import { useMusicDetail, type MusicDetailMode } from '@/features/music/musicData';
 import {
   componentTokens,
   primitiveTokens,
@@ -64,7 +64,7 @@ type RecordFormScreenProps = {
 
 export default function RecordFormScreen({ mode, musicId, initialDraft }: RecordFormScreenProps) {
   const insets = useSafeAreaInsets();
-  const detail = getMusicDetail(mode, musicId);
+  const { data: detail } = useMusicDetail(mode, musicId);
   const isEdit = initialDraft !== undefined;
 
   const [draft, setDraft] = useState(initialDraft ?? EMPTY_DRAFT);
@@ -119,11 +119,11 @@ export default function RecordFormScreen({ mode, musicId, initialDraft }: Record
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.header}>
-            <Artwork detail={detail} showLyrics={false} />
+            <Artwork artwork={detail?.artwork} showLyrics={false} />
             <View style={styles.info}>
-              <Text style={styles.title}>{detail.title}</Text>
+              <Text style={styles.title}>{detail?.title}</Text>
               <Text style={styles.artist} numberOfLines={1}>
-                {detail.artist}
+                {detail?.artist}
               </Text>
             </View>
           </View>
