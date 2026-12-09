@@ -384,11 +384,15 @@ export default function MyScreen() {
         <MyHeader onSettingsPress={() => router.push('/my/settings')} />
 
         <View style={styles.profileSection}>
-          <MyAvatar
-            editable
-            photoUri={profile.photoUri}
-            onPress={() => router.push('/my/edit-name')}
-          />
+          {profileLoading && !profile.nickname ? (
+            <Bone width={150} height={129} radius={8} />
+          ) : (
+            <MyAvatar
+              editable
+              photoUri={profile.photoUri}
+              onPress={() => router.push('/my/edit-name')}
+            />
+          )}
 
           <View style={styles.profileInfo}>
             {profileLoading && !profile.nickname ? (

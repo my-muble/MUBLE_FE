@@ -15,6 +15,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -288,16 +289,30 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
         >
           {visiblePreview?.status === 'loading' && (
             <View style={styles.previewSkeleton}>
-              {[0, 1, 2].map((item) => (
-                <View key={item} style={styles.previewRow}>
-                  <Bone width={42} height={42} radius={4} />
-                  <View style={styles.previewSkeletonInfo}>
-                    <Bone width="65%" height={14} />
-                    <Bone width="45%" height={14} />
+              <View style={styles.previewSuggestionList}>
+                {[0, 1, 2, 3].map((item) => (
+                  <View key={item} style={styles.previewSuggestionRow}>
+                    <Ionicons name="search-outline" size={20} color={colors.gray[500]} />
+                    <Bone width={80} height={16} />
                   </View>
-                  <Bone width={10} height={16} />
-                </View>
-              ))}
+                ))}
+              </View>
+              <View style={styles.previewResultSkeletonList}>
+                {Array.from({ length: 9 }, (_, item) => (
+                  <View key={item} style={styles.previewRow}>
+                    <Bone
+                      width={item >= 6 ? 32 : 42}
+                      height={item >= 6 ? 32 : 42}
+                      radius={item >= 6 ? 16 : 4}
+                    />
+                    <View style={styles.previewSkeletonInfo}>
+                      <Bone width="65%" height={14} />
+                      <Bone width="45%" height={14} />
+                    </View>
+                    <Bone width={10} height={16} />
+                  </View>
+                ))}
+              </View>
             </View>
           )}
 
@@ -403,27 +418,52 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
 }
 
 function SearchResultSkeleton({ activeTab }: { activeTab: SearchTab }) {
+  const { width } = useWindowDimensions();
+  const albumGap = 17.5;
+  const albumWidth = (width - layout.screenPaddingHorizontal * 2 - albumGap * 2) / 3;
   const sections =
     activeTab === 'all'
       ? [
-          { id: 'artist', rows: 2 },
-          { id: 'song', rows: 4 },
-          { id: 'album', rows: 2 },
+          { id: 'artist', rows: 1 },
+          { id: 'song', rows: 5 },
+          { id: 'album', rows: 6 },
         ]
-      : [{ id: activeTab, rows: activeTab === 'album' || activeTab === 'artist' ? 3 : 5 }];
+      : [
+          {
+            id: activeTab,
+            rows: activeTab === 'artist' ? 7 : activeTab === 'album' ? 6 : 5,
+          },
+        ];
 
   return (
     <View>
       {sections.map((section) => (
-        <View key={section.id}>
-          <View style={styles.resultSkeletonHeading}>
+        <View
+          key={section.id}
+          style={activeTab === 'all' ? styles.allTabSkeletonSection : styles.skeletonSection}
+        >
+          <View
+            style={[
+              styles.resultSkeletonHeading,
+              activeTab === 'all' && styles.allTabSkeletonHeading,
+            ]}
+          >
             <Bone width={section.id === 'artist' ? 72 : 40} height={24} />
           </View>
-          {section.id === 'album' && activeTab === 'all' ? (
+          {section.id === 'artist' && activeTab === 'all' ? (
+            <View style={[styles.resultSkeletonRow, styles.largeResultSkeletonRow]}>
+              <Bone width={64} height={64} radius={32} />
+              <View style={styles.resultSkeletonInfo}>
+                <Bone width="48%" height={14} />
+                <Bone width="62%" height={14} />
+              </View>
+              <Bone width={10} height={16} />
+            </View>
+          ) : section.id === 'album' && activeTab === 'all' ? (
             <View style={styles.albumSkeletonGrid}>
-              {[0, 1, 2].map((item) => (
-                <View key={item} style={styles.albumSkeletonCard}>
-                  <Bone width="100%" height={110} radius={6} />
+              {[0, 1, 2, 3, 4, 5].map((item) => (
+                <View key={item} style={[styles.albumSkeletonCard, { width: albumWidth }]}>
+                  <Bone width="100%" height={albumWidth} radius={6} />
                   <Bone width="85%" height={16} />
                   <Bone width="55%" height={14} />
                 </View>
@@ -431,11 +471,17 @@ function SearchResultSkeleton({ activeTab }: { activeTab: SearchTab }) {
             </View>
           ) : (
             Array.from({ length: section.rows }, (_, item) => (
-              <View key={item} style={styles.resultSkeletonRow}>
+              <View
+                key={item}
+                style={[
+                  styles.resultSkeletonRow,
+                  section.id === 'album' && styles.largeResultSkeletonRow,
+                ]}
+              >
                 <Bone
-                  width={section.id === 'artist' ? 64 : 42}
-                  height={section.id === 'artist' ? 64 : 42}
-                  radius={section.id === 'artist' ? 32 : 4}
+                  width={section.id === 'artist' ? 32 : section.id === 'album' ? 64 : 42}
+                  height={section.id === 'artist' ? 32 : section.id === 'album' ? 64 : 42}
+                  radius={section.id === 'artist' ? 16 : 4}
                 />
                 <View style={styles.resultSkeletonInfo}>
                   <Bone width="62%" height={14} />
@@ -681,6 +727,22 @@ const styles = StyleSheet.create({
   },
 
   previewSkeleton: {
+    paddingTop: 0,
+  },
+
+  previewSuggestionList: {
+    height: 180,
+  },
+
+  previewSuggestionRow: {
+    height: 45,
+    paddingLeft: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+
+  previewResultSkeletonList: {
     marginTop: 20,
   },
 
@@ -690,9 +752,22 @@ const styles = StyleSheet.create({
   },
 
   resultSkeletonHeading: {
-    height: 56,
+    minHeight: 44,
     paddingHorizontal: 22,
     justifyContent: 'center',
+  },
+
+  allTabSkeletonSection: {
+    paddingTop: 20,
+  },
+
+  skeletonSection: {
+    paddingTop: 22,
+    paddingBottom: 16,
+  },
+
+  allTabSkeletonHeading: {
+    minHeight: 48,
   },
 
   resultSkeletonRow: {
@@ -703,6 +778,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
 
+  largeResultSkeletonRow: {
+    height: 76,
+  },
+
   resultSkeletonInfo: {
     flex: 1,
     gap: 6,
@@ -710,12 +789,14 @@ const styles = StyleSheet.create({
 
   albumSkeletonGrid: {
     flexDirection: 'row',
-    gap: 16,
+    flexWrap: 'wrap',
+    columnGap: 17.5,
+    rowGap: 24,
     paddingHorizontal: 20,
   },
 
   albumSkeletonCard: {
-    flex: 1,
+    height: 153,
     gap: 8,
   },
 });
