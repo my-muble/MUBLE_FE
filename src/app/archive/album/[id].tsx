@@ -1,23 +1,46 @@
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback } from 'react';
 
+import { getArchiveAlbumDetail } from '@/features/archive/api/archiveDetailsApi';
 import ArchiveAlbumDetailScreen from '@/features/archive/ArchiveAlbumDetailScreen';
-import { getArchiveRecordAlbum } from '@/features/archive/archiveRecordsMock';
+import ArchiveDetailStatus from '@/features/archive/ArchiveDetailStatus';
+import useArchiveDetail from '@/features/archive/useArchiveDetail';
 
 export default function ArchiveAlbumRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const album = typeof id === 'string' ? getArchiveRecordAlbum(id) : undefined;
-  if (!album) return <Redirect href="/archive" />;
+  const albumKey = typeof id === 'string' && id.trim() ? id : undefined;
+  const load = useCallback(
+    (signal: AbortSignal) => getArchiveAlbumDetail(albumKey!, signal),
+    [albumKey],
+  );
+  const { state, retry } = useArchiveDetail(albumKey, load);
+  const onBack = () => (router.canGoBack() ? router.back() : router.replace('/archive'));
+  if (state.status !== 'success') {
+    return (
+      <ArchiveDetailStatus
+        message={state.status === 'error' ? state.message : undefined}
+        onRetry={retry}
+        onBack={onBack}
+      />
+    );
+  }
 
   return (
     <ArchiveAlbumDetailScreen
       key={id}
-      album={album}
-      onBack={() => (router.canGoBack() ? router.back() : router.replace('/archive'))}
-      onTrackPress={(trackId) =>
-        router.push({ pathname: '/archive/track/[id]', params: { id: trackId } })
+      detail={state.data}
+      onBack={onBack}
+      onTrackPress={(trackKey) =>
+        router.push({
+          pathname: '/archive/track/[id]',
+          params: { id: trackKey, albumKey: state.data.album.id },
+        })
       }
       onAllRecordsPress={() =>
-        router.push({ pathname: '/archive/album/[id]/records', params: { id } })
+        router.push({
+          pathname: '/archive/album/[id]/records',
+          params: { id: state.data.album.id },
+        })
       }
     />
   );

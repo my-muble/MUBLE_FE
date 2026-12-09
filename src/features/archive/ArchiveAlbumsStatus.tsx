@@ -7,23 +7,27 @@ const { unit } = primitiveTokens;
 export default function ArchiveAlbumsStatus({
   message,
   onRetry,
+  loadingMessage = '앨범을 불러오고 있어요.',
 }: {
   message?: string;
   onRetry?: () => void;
+  loadingMessage?: string;
 }) {
   return (
     <View style={styles.container} accessibilityLiveRegion="polite">
       {message ? (
         <>
           <Text style={styles.message}>{message}</Text>
-          <Pressable accessibilityRole="button" onPress={onRetry} style={styles.button}>
-            <Text style={styles.buttonLabel}>다시 시도</Text>
-          </Pressable>
+          {onRetry && (
+            <Pressable accessibilityRole="button" onPress={onRetry} style={styles.button}>
+              <Text style={styles.buttonLabel}>다시 시도</Text>
+            </Pressable>
+          )}
         </>
       ) : (
         <>
-          <ActivityIndicator accessibilityLabel="앨범 목록 로딩 중" />
-          <Text style={styles.message}>앨범을 불러오고 있어요.</Text>
+          <ActivityIndicator accessibilityLabel={loadingMessage} />
+          <Text style={styles.message}>{loadingMessage}</Text>
         </>
       )}
     </View>
