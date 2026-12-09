@@ -186,10 +186,7 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
               <Ionicons name="search-outline" size={20} color={colors.gray[500]} />
 
               <TextInput
-                style={[
-                  styles.searchInput,
-                  Platform.OS === 'android' && styles.androidSearchInput,
-                ]}
+                style={[styles.searchInput, Platform.OS === 'android' && styles.androidSearchInput]}
                 value={query}
                 onChangeText={setQuery}
                 placeholder="어떤 음악을 기록하고 싶나요?"
