@@ -17,7 +17,12 @@ import {
   OtherRecordItem,
   RecordDivider,
 } from '@/features/music/MusicDetailScreen';
-import { useLoad, type MusicRecord, type OtherMusicRecord } from '@/features/music/musicData';
+import {
+  useLoad,
+  useRefreshOnFocus,
+  type MusicRecord,
+  type OtherMusicRecord,
+} from '@/features/music/musicData';
 import { primitiveTokens, semanticTokens, withOpacity } from '@/styles';
 
 import { MyRecordItemSkeleton, OtherRecordItemSkeleton } from './RecordSkeleton';
@@ -60,6 +65,15 @@ export default function RecordListScreen({ musicId, type }: RecordListScreenProp
     cursor: RecordCursor | null;
   } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+
+  // 기록 상세에서 수정 / 삭제하고 돌아오면 첫 페이지부터 다시 받는다 (서버 권장 방식)
+  const { refresh } = firstPage;
+  useRefreshOnFocus(
+    useCallback(() => {
+      setMorePages(null);
+      refresh();
+    }, [refresh]),
+  );
 
   const records = [...(firstPage.data?.records ?? []), ...(morePages?.records ?? [])];
   const cursor = morePages ? morePages.cursor : (firstPage.data?.nextCursor ?? null);
