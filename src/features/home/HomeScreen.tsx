@@ -4,7 +4,6 @@ import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 
 import {
-  ActivityIndicator,
   Image,
   Pressable,
   ScrollView,
@@ -18,6 +17,7 @@ import {
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Bone } from '@/components/common/Skeleton';
 import { colors, layout, radius, typography } from '@/styles';
 
 const RANK_WIDTH = 150;
@@ -145,8 +145,10 @@ function RankingSection({
     <View>
       <SectionHeader title="MUBLE 랭킹" />
 
-      {state.loading || state.error ? (
-        <SectionFeedback loading={state.loading} error={state.error} onRetry={state.reload} />
+      {state.loading ? (
+        <RankingSkeleton />
+      ) : state.error ? (
+        <SectionFeedback error={state.error} onRetry={state.reload} />
       ) : state.items.length === 0 ? (
         <EmptyRanking />
       ) : (
@@ -161,6 +163,24 @@ function RankingSection({
         </ScrollView>
       )}
     </View>
+  );
+}
+
+function RankingSkeleton() {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+      <View style={styles.rankingSkeletonList}>
+        {[0, 1, 2].map((item) => (
+          <View key={item} style={styles.rankingCard}>
+            <Bone width={RANK_WIDTH} height={150} radius={6} />
+            <View style={styles.skeletonAlbumInfo}>
+              <Bone width="82%" height={16} />
+              <Bone width="56%" height={14} />
+            </View>
+          </View>
+        ))}
+      </View>
+    </ScrollView>
   );
 }
 
@@ -291,12 +311,33 @@ function RecordSection({
     setCurrentIndex(Math.max(0, Math.min(index, records.length - 1)));
   };
 
-  if (state.loading || state.error || records.length === 0) {
+  if (state.loading) {
+    return (
+      <View>
+        <SectionHeader title="타인 기록" />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <View style={styles.recordSkeletonList}>
+            {[0, 1].map((item) => (
+              <View key={item} style={styles.recordSkeletonCard}>
+                <Bone width={226} height={226} radius={radius.s} />
+                <View style={styles.recordSkeletonInfo}>
+                  <Bone width={118} height={14} />
+                  <Bone width={155} height={14} />
+                  <Bone width={92} height={14} />
+                </View>
+              </View>
+            ))}
+          </View>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  if (state.error || records.length === 0) {
     return (
       <View>
         <SectionHeader title="타인 기록" />
         <SectionFeedback
-          loading={state.loading}
           error={state.error}
           onRetry={state.reload}
           emptyMessage="아직 공개된 기록이 없어요."
@@ -329,24 +370,18 @@ function RecordSection({
 }
 
 function SectionFeedback({
-  loading,
   error,
   onRetry,
   emptyMessage,
 }: {
-  loading: boolean;
   error: string | null;
   onRetry: () => void;
   emptyMessage?: string;
 }) {
   return (
     <View style={styles.sectionFeedback}>
-      {loading ? (
-        <ActivityIndicator color={colors.gray[500]} />
-      ) : (
-        <Text style={styles.emptyDescription}>{error ?? emptyMessage}</Text>
-      )}
-      {!loading && error && (
+      <Text style={styles.emptyDescription}>{error ?? emptyMessage}</Text>
+      {error && (
         <Pressable onPress={onRetry} accessibilityRole="button">
           <Text style={styles.emptyTitle}>다시 시도</Text>
         </Pressable>
@@ -500,6 +535,18 @@ const styles = StyleSheet.create({
     gap: 12,
   },
 
+  rankingSkeletonList: {
+    flexDirection: 'row',
+    paddingHorizontal: layout.screenPaddingHorizontal,
+    gap: 12,
+  },
+
+  skeletonAlbumInfo: {
+    width: 144,
+    marginLeft: 2,
+    gap: 6,
+  },
+
   rankingCard: {
     width: RANK_WIDTH,
     height: 207,
@@ -586,6 +633,26 @@ const styles = StyleSheet.create({
   recordCard: {
     width: RECORD_WIDTH,
     height: 226,
+  },
+
+  recordSkeletonCard: {
+    width: RECORD_WIDTH,
+    height: 226,
+    flexShrink: 0,
+    gap: 10,
+  },
+
+  recordSkeletonList: {
+    flexDirection: 'row',
+    paddingHorizontal: layout.screenPaddingHorizontal,
+    gap: RECORD_GAP,
+  },
+
+  recordSkeletonInfo: {
+    position: 'absolute',
+    left: 12,
+    bottom: 12,
+    gap: 6,
   },
 
   vinyl: {

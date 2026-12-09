@@ -3,18 +3,11 @@ import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useMemo, useRef, useState } from 'react';
 
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { requestMyProfile } from '@/features/auth/api/socialLoginApi';
 import { authStorage } from '@/features/auth/storage/authStorage';
+import { Bone } from '@/components/common/Skeleton';
 import { colors, typography } from '@/styles';
 
 import { getMyRecordStats } from './api/myApi';
@@ -398,14 +391,16 @@ export default function MyScreen() {
           />
 
           <View style={styles.profileInfo}>
-            <Text style={styles.nickname} numberOfLines={1}>
-              {profile.nickname ||
-                (profileLoading
-                  ? '불러오는 중...'
-                  : profileError
-                    ? '프로필 조회 실패'
-                    : '닉네임 미설정')}
-            </Text>
+            {profileLoading && !profile.nickname ? (
+              <View style={styles.profileSkeleton}>
+                <Bone width={118} height={24} />
+                <Bone width={86} height={16} />
+              </View>
+            ) : (
+              <Text style={styles.nickname} numberOfLines={1}>
+                {profile.nickname || (profileError ? '프로필 조회 실패' : '닉네임 미설정')}
+              </Text>
+            )}
 
             {museId ? (
               <Text style={styles.museId} numberOfLines={1}>
@@ -444,10 +439,7 @@ export default function MyScreen() {
 
         <View style={styles.statisticsArea}>
           {!currentStats ? (
-            <View style={styles.statsFeedback}>
-              <ActivityIndicator color={colors.gray[500]} />
-              <Text style={styles.statsFeedbackText}>기록 통계를 불러오는 중...</Text>
-            </View>
+            <StatisticsSkeleton />
           ) : currentStats.error !== undefined ? (
             <View style={styles.statsFeedback}>
               <Text style={styles.statsFeedbackText}>{currentStats.error}</Text>
@@ -470,6 +462,33 @@ export default function MyScreen() {
         onSelect={setSelectedMonth}
         onClose={() => setPickerVisible(false)}
       />
+    </View>
+  );
+}
+
+function StatisticsSkeleton() {
+  return (
+    <View style={styles.statisticsSkeleton}>
+      <View style={styles.recordCountCard}>
+        {[0, 1, 2].map((item) => (
+          <View key={item} style={[styles.countItem, item > 0 && styles.countDivider]}>
+            <Bone width={42} height={14} />
+            <Bone width={34} height={24} />
+          </View>
+        ))}
+      </View>
+      <View style={styles.ratingSkeletonCard}>
+        <View style={styles.ratingSkeletonHeader}>
+          <Bone width={64} height={16} />
+          <Bone width={80} height={14} />
+        </View>
+        <Bone width={120} height={26} />
+        <View style={styles.chartSkeleton}>
+          {[28, 48, 36, 62, 44, 72, 34, 54, 40, 64, 30].map((height, item) => (
+            <Bone key={item} width={16} height={height} radius={3} />
+          ))}
+        </View>
+      </View>
     </View>
   );
 }
@@ -503,6 +522,10 @@ const styles = StyleSheet.create({
     flex: 1,
     marginBottom: 14,
     gap: 4,
+  },
+
+  profileSkeleton: {
+    gap: 8,
   },
 
   nickname: {
@@ -596,6 +619,33 @@ const styles = StyleSheet.create({
   statisticsArea: {
     paddingHorizontal: 20,
     gap: 16,
+  },
+
+  statisticsSkeleton: {
+    gap: 16,
+  },
+
+  ratingSkeletonCard: {
+    height: 255,
+    borderRadius: 16,
+    backgroundColor: colors.gray[50],
+    padding: 16,
+    gap: 16,
+  },
+
+  ratingSkeletonHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+
+  chartSkeleton: {
+    height: 145,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    paddingHorizontal: 4,
+    paddingBottom: 12,
   },
 
   recordCountCard: {

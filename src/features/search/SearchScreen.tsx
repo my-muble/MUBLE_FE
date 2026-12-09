@@ -5,7 +5,6 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
-  ActivityIndicator,
   Alert,
   Image,
   Platform,
@@ -20,9 +19,11 @@ import {
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Bone } from '@/components/common/Skeleton';
 import { colors, layout, typography } from '@/styles';
 
 import type { SearchItem } from './api/searchApi';
+import type { SearchTab } from './searchData';
 import { useRecentSearches } from './RecentSearchContext';
 import SearchResults, { SearchTabs } from './SearchResults';
 import { useSearchRequests, type SearchMode } from './useSearchRequests';
@@ -242,7 +243,14 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
             <Text style={styles.recentHeading}>최근 검색</Text>
 
             {isHistoryLoading ? (
-              <Text style={styles.statusText}>최근 검색어를 불러오는 중...</Text>
+              <View style={styles.recentSkeletonList}>
+                {[200, 65, 39].map((width, index) => (
+                  <View key={index} style={styles.recentRow}>
+                    <Bone width={width} height={16} />
+                    <Bone width={18} height={18} radius={9} />
+                  </View>
+                ))}
+              </View>
             ) : historyError ? (
               <Text style={styles.statusText}>{historyError}</Text>
             ) : (
@@ -279,8 +287,17 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
           contentContainerStyle={styles.previewContent}
         >
           {visiblePreview?.status === 'loading' && (
-            <View style={styles.previewFeedback}>
-              <ActivityIndicator color={colors.gray[500]} />
+            <View style={styles.previewSkeleton}>
+              {[0, 1, 2].map((item) => (
+                <View key={item} style={styles.previewRow}>
+                  <Bone width={42} height={42} radius={4} />
+                  <View style={styles.previewSkeletonInfo}>
+                    <Bone width="65%" height={14} />
+                    <Bone width="45%" height={14} />
+                  </View>
+                  <Bone width={10} height={16} />
+                </View>
+              ))}
             </View>
           )}
 
@@ -359,12 +376,7 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
           refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refreshResults} />}
         >
           {resultState.status === 'loading' ? (
-            <View style={styles.body}>
-              <View style={styles.loadingState}>
-                <ActivityIndicator color={colors.gray[500]} />
-                <Text style={styles.statusText}>검색 중...</Text>
-              </View>
-            </View>
+            <SearchResultSkeleton activeTab={activeTab} />
           ) : resultState.status === 'error' ? (
             <View style={styles.body}>
               <EmptyState message={resultState.error ?? '검색에 실패했습니다.'} />
@@ -386,6 +398,55 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
           ) : null}
         </ScrollView>
       )}
+    </View>
+  );
+}
+
+function SearchResultSkeleton({ activeTab }: { activeTab: SearchTab }) {
+  const sections =
+    activeTab === 'all'
+      ? [
+          { id: 'artist', rows: 2 },
+          { id: 'song', rows: 4 },
+          { id: 'album', rows: 2 },
+        ]
+      : [{ id: activeTab, rows: activeTab === 'album' || activeTab === 'artist' ? 3 : 5 }];
+
+  return (
+    <View>
+      {sections.map((section) => (
+        <View key={section.id}>
+          <View style={styles.resultSkeletonHeading}>
+            <Bone width={section.id === 'artist' ? 72 : 40} height={24} />
+          </View>
+          {section.id === 'album' && activeTab === 'all' ? (
+            <View style={styles.albumSkeletonGrid}>
+              {[0, 1, 2].map((item) => (
+                <View key={item} style={styles.albumSkeletonCard}>
+                  <Bone width="100%" height={110} radius={6} />
+                  <Bone width="85%" height={16} />
+                  <Bone width="55%" height={14} />
+                </View>
+              ))}
+            </View>
+          ) : (
+            Array.from({ length: section.rows }, (_, item) => (
+              <View key={item} style={styles.resultSkeletonRow}>
+                <Bone
+                  width={section.id === 'artist' ? 64 : 42}
+                  height={section.id === 'artist' ? 64 : 42}
+                  radius={section.id === 'artist' ? 32 : 4}
+                />
+                <View style={styles.resultSkeletonInfo}>
+                  <Bone width="62%" height={14} />
+                  <Bone width="45%" height={14} />
+                </View>
+                <Bone width={10} height={16} />
+              </View>
+            ))
+          )}
+        </View>
+      ))}
     </View>
   );
 }
@@ -615,9 +676,46 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
-  loadingState: {
+  recentSkeletonList: {
+    gap: 0,
+  },
+
+  previewSkeleton: {
+    marginTop: 20,
+  },
+
+  previewSkeletonInfo: {
     flex: 1,
+    gap: 6,
+  },
+
+  resultSkeletonHeading: {
+    height: 56,
+    paddingHorizontal: 22,
     justifyContent: 'center',
+  },
+
+  resultSkeletonRow: {
+    height: 54,
+    paddingHorizontal: 20,
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
+  },
+
+  resultSkeletonInfo: {
+    flex: 1,
+    gap: 6,
+  },
+
+  albumSkeletonGrid: {
+    flexDirection: 'row',
+    gap: 16,
+    paddingHorizontal: 20,
+  },
+
+  albumSkeletonCard: {
+    flex: 1,
+    gap: 8,
   },
 });
