@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -185,7 +186,10 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
               <Ionicons name="search-outline" size={20} color={colors.gray[500]} />
 
               <TextInput
-                style={styles.searchInput}
+                style={[
+                  styles.searchInput,
+                  Platform.OS === 'android' && styles.androidSearchInput,
+                ]}
                 value={query}
                 onChangeText={setQuery}
                 placeholder="어떤 음악을 기록하고 싶나요?"
@@ -448,6 +452,11 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     padding: 0,
+  },
+
+  androidSearchInput: {
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
 
   searchLabel: {
