@@ -148,19 +148,13 @@ const styles = StyleSheet.create({
   },
 
   brandTitle: {
-    ...typography.head2,
-    fontSize: 20,
-    lineHeight: 28,
-    fontWeight: '700',
+    ...typography.head3,
     color: colors.gray[900],
     textAlign: 'center',
   },
 
   brandDescription: {
-    ...typography.body2,
-    fontSize: 16,
-    lineHeight: 24,
-    fontWeight: '500',
+    ...typography.label1,
     color: colors.gray[700],
     textAlign: 'center',
   },
@@ -197,10 +191,7 @@ const styles = StyleSheet.create({
   },
 
   socialButtonText: {
-    ...typography.body2,
-    fontSize: 16,
-    lineHeight: 24,
-    fontWeight: '500',
+    ...typography.label1,
     color: colors.gray[900],
   },
 });

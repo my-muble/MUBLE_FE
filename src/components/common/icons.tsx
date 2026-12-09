@@ -72,6 +72,110 @@ export function StarIcon({ size = 24, filled }: Pick<IconProps, 'size'> & { fill
   );
 }
 
+const CHECKBOX_BOX =
+  'M18.0908 20.5H5.58791C4.48333 20.5 3.5879 19.6046 3.58791 18.5L3.58801 6C3.58802 4.89543 4.48346 4.00001 5.58803 4.00002L18.0908 4.00014C19.1954 4.00015 20.0908 4.89173 20.0908 5.99629C20.0908 9.1612 20.0908 15.2995 20.0908 18.5028C20.0908 19.6074 19.1954 20.5 18.0908 20.5Z';
+
+// CheckboxItem/Check-Box
+export function CheckboxIcon({
+  size = 24,
+  checked,
+}: Pick<IconProps, 'size'> & { checked: boolean }) {
+  const boxColor = checked ? semanticTokens.color.icon.primary : DEFAULT_COLOR;
+
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d={CHECKBOX_BOX} fill={checked ? boxColor : 'none'} stroke={boxColor} {...LINE} />
+      {checked && (
+        <Path
+          d="M16.5879 9L10.6216 15L8.58789 12.9548"
+          stroke={semanticTokens.color.icon.inverse}
+          {...LINE}
+        />
+      )}
+    </Svg>
+  );
+}
+
+// Icon/Check
+export function CheckCircleIcon(props: IconProps) {
+  return (
+    <LineIcon
+      {...props}
+      d="M15.3166 9.87094L10.8125 14.375L9.27719 12.8397M12 2.5C6.7533 2.5 2.5 6.7533 2.5 12C2.5 17.2467 6.7533 21.5 12 21.5C17.2467 21.5 21.5 17.2467 21.5 12C21.5 6.7533 17.2467 2.5 12 2.5Z"
+    />
+  );
+}
+
+// Lock
+export function LockIcon(props: IconProps) {
+  return (
+    <LineIcon
+      {...props}
+      d="M7 9V8.02986C7 5.10498 8.99112 2.75 12.0557 2.75C15.1202 2.75 17 5.10498 17 8.02986V9M7 9H6.67969C5.57512 9 4.67969 9.89543 4.67969 11V19C4.67969 20.1046 5.57512 21 6.67969 21H17.4316C18.5362 21 19.4316 20.1046 19.4316 19V11C19.4316 9.89543 18.5361 9 17.4315 9C17.2833 9 17.1379 9 17 9M7 9H17"
+    />
+  );
+}
+
+// Lock (Type=LockOpen)
+export function LockOpenIcon(props: IconProps) {
+  return (
+    <LineIcon
+      {...props}
+      d="M7 9V8.02986C7 5.10498 8.99112 2.75 12.0557 2.75C14.0321 2.75 15.5157 3.72952 16.3201 5.20971M7 9H6.67969C5.57512 9 4.67969 9.89543 4.67969 11V19C4.67969 20.1046 5.57512 21 6.67969 21H17.4316C18.5362 21 19.4316 20.1046 19.4316 19V11C19.4316 9.89543 18.5361 9 17.4315 9H17H7Z"
+    />
+  );
+}
+
+// Icon/TopBar/SearchButton/Icon/Typing Indicator (더보기 •••)
+export function MoreIcon({
+  color = semanticTokens.color.icon.secondary,
+}: Pick<IconProps, 'color'>) {
+  const dot = {
+    fill: color,
+    stroke: color,
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+  } as const;
+
+  return (
+    <Svg width={19.4856} height={3.54321} viewBox="0 0 19.4856 3.54321" fill="none">
+      <Path
+        d="M17.714 0.5C17.0117 0.5 16.4424 1.06932 16.4424 1.7716C16.4424 2.47389 17.0117 3.04321 17.714 3.04321C18.4163 3.04321 18.9856 2.47389 18.9856 1.7716C18.9856 1.06932 18.4163 0.5 17.714 0.5Z"
+        {...dot}
+      />
+      <Path
+        d="M9.9386 0.5C9.23631 0.5 8.66699 1.06932 8.66699 1.7716C8.66699 2.47389 9.23631 3.04321 9.9386 3.04321C10.6409 3.04321 11.2102 2.47389 11.2102 1.7716C11.2102 1.06932 10.6409 0.5 9.9386 0.5Z"
+        {...dot}
+      />
+      <Path
+        d="M1.7716 0.5C1.06932 0.5 0.5 1.06932 0.5 1.7716C0.5 2.47389 1.06932 3.04321 1.7716 3.04321C2.47389 3.04321 3.04321 2.47389 3.04321 1.7716C3.04321 1.06932 2.47389 0.5 1.7716 0.5Z"
+        {...dot}
+      />
+    </Svg>
+  );
+}
+
+// Icon/Pencile
+export function PencilIcon(props: IconProps) {
+  return (
+    <LineIcon
+      {...props}
+      d="M11 20.8039H20.221M14.6028 5.86796L16.4015 7.45642L18.2002 9.04489M15.4862 4.59315L5.77314 14.95C5.49648 15.245 5.29337 15.6011 5.18031 15.9894L3.81055 20.6937L8.34453 19.2922C8.74203 19.1694 9.10375 18.9518 9.39861 18.6583L19.4375 8.66421C20.5286 7.54002 20.5286 5.71734 19.4375 4.59314C18.3464 3.46895 16.5773 3.46895 15.4862 4.59315Z"
+    />
+  );
+}
+
+// Icon/Trash
+export function TrashIcon({ size = 24, color = semanticTokens.color.icon.destructive }: IconProps) {
+  return (
+    <LineIcon
+      size={size}
+      color={color}
+      d="M4 6.17647H20M10 16.7647V10.4118M14 16.7647V10.4118M16 21H8C6.89543 21 6 20.0519 6 18.8824V7.23529C6 6.65052 6.44772 6.17647 7 6.17647H17C17.5523 6.17647 18 6.65052 18 7.23529V18.8824C18 20.0519 17.1046 21 16 21ZM10 6.17647H14C14.5523 6.17647 15 5.70242 15 5.11765V4.05882C15 3.47405 14.5523 3 14 3H10C9.44772 3 9 3.47405 9 4.05882V5.11765C9 5.70242 9.44772 6.17647 10 6.17647Z"
+    />
+  );
+}
+
 const AVATAR_CIRCLE =
   'M0 18C0 8.05888 8.05888 0 18 0C27.9411 0 36 8.05888 36 18C36 27.9411 27.9411 36 18 36C8.05888 36 0 27.9411 0 18Z';
 

@@ -1,15 +1,32 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
+import { requestMyProfile } from '@/features/auth/api/socialLoginApi';
+import { authStorage } from '@/features/auth/storage/authStorage';
 import { colors, typography } from '@/styles';
 
+import { getMyRecordStats } from './api/myApi';
 import { MyAvatar, MyHeader } from './MyCommon';
-
-import { getMyStatistics, useMyProfile, type MyStatistics, type RatingBin } from './myData';
+import {
+  applyMyProfile,
+  getNicknameRevision,
+  getMySessionGeneration,
+  useMyProfile,
+  type MyStatistics,
+  type RatingBin,
+} from './myData';
 
 type StatisticsMode = 'all' | 'monthly';
 
@@ -17,6 +34,11 @@ type SelectedMonth = {
   year: number;
   month: number;
 };
+
+function currentKoreanMonth(): SelectedMonth {
+  const date = new Date(Date.now() + 9 * 60 * 60 * 1000);
+  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1 };
+}
 
 function changeMonth(current: SelectedMonth, amount: number): SelectedMonth {
   const date = new Date(current.year, current.month - 1 + amount, 1);
@@ -106,10 +128,10 @@ function MonthPicker({
   onSelect: (month: SelectedMonth) => void;
   onClose: () => void;
 }) {
-  const options = useMemo(
-    () => Array.from({ length: 12 }, (_, index) => changeMonth({ year: 2026, month: 10 }, -index)),
-    [],
-  );
+  const options = useMemo(() => {
+    const current = currentKoreanMonth();
+    return Array.from({ length: 12 }, (_, index) => changeMonth(current, -index));
+  }, []);
 
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
@@ -188,11 +210,13 @@ function RecordCountCard({ statistics }: { statistics: MyStatistics }) {
 
 function RatingChart({ distribution }: { distribution: RatingBin[] }) {
   const maxCount = Math.max(0, ...distribution.map((item) => item.count));
+  const yMax = Math.max(15, Math.ceil(maxCount / 3) * 3);
+  const ticks = [yMax, Math.round((yMax * 2) / 3), Math.round(yMax / 3), 0];
 
   return (
     <View style={styles.chartContainer}>
       <View style={styles.chartYAxis}>
-        {[15, 10, 5, 0].map((value) => (
+        {ticks.map((value) => (
           <Text key={value} style={styles.axisLabel}>
             {value}
           </Text>
@@ -201,7 +225,7 @@ function RatingChart({ distribution }: { distribution: RatingBin[] }) {
 
       <View style={styles.chartPlot}>
         <View style={styles.chartGrid} pointerEvents="none">
-          {[15, 10, 5, 0].map((value) => (
+          {ticks.map((value) => (
             <View key={value} style={styles.gridLine} />
           ))}
         </View>
@@ -224,7 +248,8 @@ function RatingChart({ distribution }: { distribution: RatingBin[] }) {
                       style={[
                         styles.bar,
                         {
-                          backgroundColor: isHighest ? '#111113' : '#CDC DD5'.replace(' ', ''),
+                          backgroundColor: isHighest ? '#111113' : '#CDCDD5',
+                          height: (item.count / yMax) * 114,
                         },
                       ]}
                     />
@@ -271,17 +296,88 @@ function RatingDistributionCard({ statistics }: { statistics: MyStatistics }) {
 
 export default function MyScreen() {
   const profile = useMyProfile();
+  const { museId } = profile;
 
   const [mode, setMode] = useState<StatisticsMode>('all');
 
-  const [selectedMonth, setSelectedMonth] = useState<SelectedMonth>({
-    year: 2026,
-    month: 10,
-  });
-
+  const [selectedMonth, setSelectedMonth] = useState(currentKoreanMonth);
   const [pickerVisible, setPickerVisible] = useState(false);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileRetry, setProfileRetry] = useState(0);
+  const profileRequestRevision = useRef(0);
+  const [statsRetry, setStatsRetry] = useState(0);
+  const [statsResult, setStatsResult] = useState<
+    | { key: string; data: MyStatistics; error?: never }
+    | { key: string; error: string; data?: never }
+    | null
+  >(null);
 
-  const statistics = getMyStatistics(mode, selectedMonth.year, selectedMonth.month);
+  const month =
+    mode === 'monthly'
+      ? `${selectedMonth.year}-${String(selectedMonth.month).padStart(2, '0')}`
+      : undefined;
+  const sessionGeneration = getMySessionGeneration();
+  const statsKey = `${sessionGeneration}:${month ?? 'all'}:${statsRetry}`;
+  const currentStats = statsResult?.key === statsKey ? statsResult : null;
+
+  useFocusEffect(
+    useCallback(() => {
+      const controller = new AbortController();
+      const { signal } = controller;
+      const nicknameRevision = getNicknameRevision();
+      const isCurrent = () =>
+        !signal.aborted &&
+        profileRetry === profileRequestRevision.current &&
+        sessionGeneration === getMySessionGeneration();
+
+      setProfileLoading(true);
+      setProfileError(null);
+      void (async () => {
+        try {
+          const token = await authStorage.getAccessToken();
+          if (!token?.trim()) throw new Error('로그인 정보가 없습니다.');
+
+          const data = await requestMyProfile(token, signal);
+          if (isCurrent()) applyMyProfile(data, nicknameRevision);
+        } catch (error) {
+          if (isCurrent()) {
+            setProfileError(
+              error instanceof Error ? error.message : '프로필을 조회하지 못했습니다.',
+            );
+          }
+        } finally {
+          if (isCurrent()) setProfileLoading(false);
+        }
+      })();
+
+      return () => controller.abort();
+    }, [profileRetry, sessionGeneration]),
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      const controller = new AbortController();
+      const { signal } = controller;
+      const isCurrent = () => !signal.aborted && sessionGeneration === getMySessionGeneration();
+
+      void getMyRecordStats(month, signal).then(
+        (data) => {
+          if (isCurrent()) setStatsResult({ key: statsKey, data });
+        },
+        (error: unknown) => {
+          if (isCurrent()) {
+            setStatsResult({
+              key: statsKey,
+              error: error instanceof Error ? error.message : '기록 통계를 불러오지 못했습니다.',
+            });
+          }
+        },
+      );
+
+      return () => controller.abort();
+    }, [month, sessionGeneration, statsKey]),
+  );
 
   return (
     <View style={styles.container}>
@@ -303,12 +399,30 @@ export default function MyScreen() {
 
           <View style={styles.profileInfo}>
             <Text style={styles.nickname} numberOfLines={1}>
-              {profile.nickname}
+              {profile.nickname ||
+                (profileLoading
+                  ? '불러오는 중...'
+                  : profileError
+                    ? '프로필 조회 실패'
+                    : '닉네임 미설정')}
             </Text>
 
-            <Text style={styles.handle} numberOfLines={1}>
-              {profile.handle}
-            </Text>
+            {museId ? (
+              <Text style={styles.museId} numberOfLines={1}>
+                {`@${museId}`}
+              </Text>
+            ) : null}
+
+            {profileError ? (
+              <Pressable
+                onPress={() => {
+                  profileRequestRevision.current += 1;
+                  setProfileRetry(profileRequestRevision.current);
+                }}
+              >
+                <Text style={styles.profileError}>{profileError} · 다시 시도</Text>
+              </Pressable>
+            ) : null}
           </View>
         </View>
 
@@ -329,9 +443,24 @@ export default function MyScreen() {
         )}
 
         <View style={styles.statisticsArea}>
-          <RecordCountCard statistics={statistics} />
-
-          <RatingDistributionCard statistics={statistics} />
+          {!currentStats ? (
+            <View style={styles.statsFeedback}>
+              <ActivityIndicator color={colors.gray[500]} />
+              <Text style={styles.statsFeedbackText}>기록 통계를 불러오는 중...</Text>
+            </View>
+          ) : currentStats.error !== undefined ? (
+            <View style={styles.statsFeedback}>
+              <Text style={styles.statsFeedbackText}>{currentStats.error}</Text>
+              <Pressable onPress={() => setStatsRetry((value) => value + 1)}>
+                <Text style={styles.retryText}>다시 시도</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <>
+              <RecordCountCard statistics={currentStats.data} />
+              <RatingDistributionCard statistics={currentStats.data} />
+            </>
+          )}
         </View>
       </ScrollView>
 
@@ -377,17 +506,14 @@ const styles = StyleSheet.create({
   },
 
   nickname: {
-    ...typography.title1,
-    fontSize: 22,
-    lineHeight: 33,
-    fontWeight: '700',
+    ...typography.head2,
+    lineHeight: 31,
     color: colors.gray[900],
   },
 
-  handle: {
+  museId: {
     ...typography.body2,
-    fontWeight: '400',
-    color: colors.gray[300],
+    color: colors.gray[500],
   },
 
   sectionHeading: {
@@ -397,8 +523,7 @@ const styles = StyleSheet.create({
   },
 
   headingText: {
-    ...typography.body2,
-    fontWeight: '600',
+    ...typography.body1,
     color: colors.gray[900],
   },
 
@@ -428,12 +553,12 @@ const styles = StyleSheet.create({
   },
 
   switchText: {
-    ...typography.body2,
+    ...typography.body1,
     color: colors.gray[500],
   },
 
   switchSelectedText: {
-    fontWeight: '600',
+    ...typography.label2,
     color: colors.gray[900],
   },
 
@@ -464,8 +589,7 @@ const styles = StyleSheet.create({
   },
 
   monthLabel: {
-    ...typography.body2,
-    fontWeight: '700',
+    ...typography.title2,
     color: colors.gray[900],
   },
 
@@ -496,7 +620,6 @@ const styles = StyleSheet.create({
 
   countLabel: {
     ...typography.caption1,
-    fontWeight: '400',
     color: colors.gray[500],
   },
 
@@ -507,14 +630,12 @@ const styles = StyleSheet.create({
   },
 
   countValue: {
-    ...typography.title1,
-    fontSize: 22,
-    lineHeight: 30,
+    ...typography.head2,
     color: colors.gray[900],
   },
 
   countUnit: {
-    ...typography.caption1,
+    ...typography.body2,
     color: colors.gray[500],
   },
 
@@ -532,8 +653,7 @@ const styles = StyleSheet.create({
   },
 
   ratingTitle: {
-    ...typography.body2,
-    fontWeight: '700',
+    ...typography.label2,
     color: colors.gray[900],
   },
 
@@ -545,13 +665,11 @@ const styles = StyleSheet.create({
 
   ratedCountLabel: {
     ...typography.caption1,
-    fontWeight: '400',
     color: colors.gray[300],
   },
 
   ratedCountValue: {
-    ...typography.caption1,
-    fontWeight: '600',
+    ...typography.body1,
     color: colors.gray[900],
   },
 
@@ -563,16 +681,13 @@ const styles = StyleSheet.create({
   },
 
   averageLabel: {
-    ...typography.caption1,
-    fontWeight: '400',
+    ...typography.body2,
     color: colors.gray[500],
     marginRight: 2,
   },
 
   averageValue: {
-    ...typography.head2,
-    fontSize: 26,
-    lineHeight: 36,
+    ...typography.head1,
     color: colors.gray[900],
   },
 
@@ -597,9 +712,7 @@ const styles = StyleSheet.create({
   },
 
   axisLabel: {
-    ...typography.caption2,
-    fontSize: 10,
-    lineHeight: 14,
+    ...typography.caption3,
     color: colors.gray[500],
   },
 
@@ -651,9 +764,7 @@ const styles = StyleSheet.create({
   },
 
   barCount: {
-    ...typography.caption2,
-    fontSize: 10,
-    lineHeight: 14,
+    ...typography.caption3,
     color: colors.gray[300],
     textAlign: 'center',
   },
@@ -664,7 +775,6 @@ const styles = StyleSheet.create({
 
   bar: {
     width: 22,
-    height: 36,
     borderTopLeftRadius: 4,
     borderTopRightRadius: 4,
     borderBottomLeftRadius: 2,
@@ -672,12 +782,11 @@ const styles = StyleSheet.create({
   },
 
   scoreLabel: {
+    ...typography.caption3,
     position: 'absolute',
     bottom: 6,
     left: 0,
     right: 0,
-    fontSize: 10,
-    lineHeight: 14,
     color: colors.gray[500],
     textAlign: 'center',
   },
@@ -736,6 +845,30 @@ const styles = StyleSheet.create({
 
   modalOptionSelected: {
     fontWeight: '700',
+    color: colors.gray[900],
+  },
+  profileError: {
+    ...typography.caption1,
+    color: colors.gray[500],
+  },
+
+  statsFeedback: {
+    minHeight: 170,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    paddingHorizontal: 20,
+  },
+
+  statsFeedbackText: {
+    ...typography.body2,
+    color: colors.gray[500],
+    textAlign: 'center',
+  },
+
+  retryText: {
+    ...typography.body2,
+    fontWeight: '600',
     color: colors.gray[900],
   },
 });

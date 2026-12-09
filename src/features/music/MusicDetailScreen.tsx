@@ -9,8 +9,10 @@ import {
   ChevronLeftIcon,
   ChevronRightSmIcon,
   LyricsIcon,
-  StarIcon,
 } from '@/components/common/icons';
+import { Bone, useDemoLoading } from '@/components/common/Skeleton';
+import { RatingStars } from '@/features/record/RatingInput';
+import { OtherRecordItemSkeleton } from '@/features/record/RecordSkeleton';
 import {
   componentTokens,
   primitiveTokens,
@@ -35,7 +37,11 @@ const { sectionHeader, record: recordTokens } = componentTokens;
 
 const SCREEN_BACKGROUND = color.background.secondary;
 const TOP_BAR_HEIGHT = unit[64];
-const MAX_DISPLAY_COUNT = 300;
+// 기록 개수가 이 값 이상이면 `100+`로 축약
+const MAX_DISPLAY_COUNT = 100;
+// 섹션별 미리보기 최대 개수 (나머지는 전체보기에서)
+const MY_RECORD_PREVIEW_LIMIT = 3;
+const OTHER_RECORD_PREVIEW_LIMIT = 10;
 
 const ARTWORK_WIDTH = 243.58;
 const ARTWORK_HEIGHT = 175.89;
@@ -48,19 +54,19 @@ const VINYL_LABEL_COLORS = ['#E1DB00', '#7B7800'] as const;
 
 const AVATAR_SIZE = unit[20];
 
-function BackButton() {
-  const goBack = () => {
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace('/(tabs)');
-    }
-  };
+export function goBack() {
+  if (router.canGoBack()) {
+    router.back();
+  } else {
+    router.replace('/(tabs)');
+  }
+}
 
+export function BackButton({ onPress = goBack }: { onPress?: () => void }) {
   return (
     <Pressable
       style={styles.backButton}
-      onPress={goBack}
+      onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel="뒤로가기"
     >
@@ -69,7 +75,7 @@ function BackButton() {
   );
 }
 
-function Artwork({ detail, showLyrics }: { detail: MusicDetail; showLyrics: boolean }) {
+export function Artwork({ detail, showLyrics }: { detail: MusicDetail; showLyrics: boolean }) {
   return (
     <View style={styles.artwork}>
       <Image source={require('@/assets/images/vinyl.png')} style={styles.vinyl} />
@@ -103,7 +109,15 @@ function Artwork({ detail, showLyrics }: { detail: MusicDetail; showLyrics: bool
   );
 }
 
-function MusicHeader({ detail, mode }: { detail: MusicDetail; mode: MusicDetailMode }) {
+function MusicHeader({
+  detail,
+  mode,
+  musicId,
+}: {
+  detail: MusicDetail;
+  mode: MusicDetailMode;
+  musicId: string;
+}) {
   return (
     <View style={styles.header}>
       <Artwork detail={detail} showLyrics={mode === 'track'} />
@@ -123,21 +137,32 @@ function MusicHeader({ detail, mode }: { detail: MusicDetail; mode: MusicDetailM
         </View>
       </View>
 
-      <Pressable
-        style={({ pressed }) => [styles.recordButton, pressed && styles.recordButtonPressed]}
-        accessibilityRole="button"
-      >
-        <Text style={styles.recordButtonLabel}>
-          {mode === 'album' ? '앨범 기록하기' : '곡 기록하기'}
-        </Text>
-      </Pressable>
+      <RecordButton mode={mode} musicId={musicId} />
     </View>
+  );
+}
+
+function RecordButton({ mode, musicId }: { mode: MusicDetailMode; musicId: string }) {
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.recordButton, pressed && styles.recordButtonPressed]}
+      onPress={() => router.push({ pathname: '/record/create', params: { mode, musicId } })}
+      accessibilityRole="button"
+    >
+      <Text style={styles.recordButtonLabel}>
+        {mode === 'album' ? '앨범 기록하기' : '곡 기록하기'}
+      </Text>
+    </Pressable>
   );
 }
 
 function TrackItem({ track }: { track: Track }) {
   return (
-    <Pressable style={styles.trackItem} accessibilityRole="button">
+    <Pressable
+      style={styles.trackItem}
+      onPress={() => router.push({ pathname: '/music/track/[id]', params: { id: track.id } })}
+      accessibilityRole="button"
+    >
       <View style={styles.trackContent}>
         <Text style={styles.trackTitle}>{`${track.number}.`}</Text>
         <Text style={styles.trackTitle} numberOfLines={1}>
@@ -164,47 +189,57 @@ function TrackSection({ detail }: { detail: MusicDetail }) {
   );
 }
 
-function Rating({ value }: { value: number }) {
-  return (
-    <View style={styles.rating}>
-      {Array.from({ length: 5 }, (_, index) => (
-        <StarIcon key={index} size={10} filled={index < value} />
-      ))}
-    </View>
-  );
+export function RecordDivider() {
+  return <View style={styles.divider} />;
 }
 
-function MyRecordItem({ record }: { record: MusicRecord }) {
+function Rating({ value }: { value: number }) {
+  return <RatingStars value={value} size={10} gap={1.667} />;
+}
+
+export function MyRecordItem({ record }: { record: MusicRecord }) {
   const tokens = recordTokens.myRecordItem.text;
 
   return (
-    <View style={styles.myRecord}>
+    <Pressable
+      style={styles.myRecord}
+      onPress={() => router.push({ pathname: '/record/[id]', params: { id: record.id } })}
+      accessibilityRole="button"
+    >
       {record.rating !== undefined && <Rating value={record.rating} />}
       {!!record.comment && (
         <Text style={[styles.recordComment, { color: tokens.content }]}>{record.comment}</Text>
       )}
       <Text style={[styles.recordDate, { color: tokens.date }]}>{record.date}</Text>
-    </View>
+    </Pressable>
   );
 }
 
-function Avatar({ source }: { source: OtherMusicRecord['profileImage'] }) {
+export function Avatar({
+  source,
+  size = AVATAR_SIZE,
+}: {
+  source: OtherMusicRecord['profileImage'];
+  size?: number;
+}) {
+  const sizeStyle = { width: size, height: size, borderRadius: size / 2 };
+
   return (
-    <View style={styles.avatar}>
-      {source ? (
-        <Image source={source} style={styles.avatarImage} />
-      ) : (
-        <AvatarIcon size={AVATAR_SIZE} />
-      )}
+    <View style={[styles.avatar, sizeStyle]}>
+      {source ? <Image source={source} style={sizeStyle} /> : <AvatarIcon size={size} />}
     </View>
   );
 }
 
-function OtherRecordItem({ record }: { record: OtherMusicRecord }) {
+export function OtherRecordItem({ record }: { record: OtherMusicRecord }) {
   const tokens = recordTokens.othersRecordItem.text;
 
   return (
-    <View style={styles.otherRecord}>
+    <Pressable
+      style={styles.otherRecord}
+      onPress={() => router.push({ pathname: '/record/public/[id]', params: { id: record.id } })}
+      accessibilityRole="button"
+    >
       <Avatar source={record.profileImage} />
       <View style={styles.otherRecordContent}>
         <View style={styles.authorRow}>
@@ -216,21 +251,32 @@ function OtherRecordItem({ record }: { record: OtherMusicRecord }) {
         )}
         <Text style={[styles.recordDate, { color: tokens.date }]}>{record.date}</Text>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
-function RecordSectionHeader({ title, count }: { title: string; count: number }) {
+function RecordSectionHeader({
+  title,
+  count,
+  onViewAll,
+}: {
+  title: string;
+  // 로딩 중에는 개수를 모르므로 생략
+  count?: number;
+  onViewAll: () => void;
+}) {
   return (
     <View style={styles.sectionHeader}>
       <View style={styles.sectionTitleGroup}>
         <Text style={styles.sectionTitle}>{title}</Text>
-        <Text style={styles.sectionCount}>
-          {count > MAX_DISPLAY_COUNT ? `${MAX_DISPLAY_COUNT}+` : count}
-        </Text>
+        {count !== undefined && (
+          <Text style={styles.sectionCount}>
+            {count >= MAX_DISPLAY_COUNT ? `${MAX_DISPLAY_COUNT}+` : count}
+          </Text>
+        )}
       </View>
 
-      <Pressable style={styles.viewAll} accessibilityRole="button">
+      <Pressable style={styles.viewAll} onPress={onViewAll} accessibilityRole="button">
         <Text style={styles.viewAllText}>전체보기</Text>
         <ChevronRightSmIcon size={20} color={sectionHeader.icon.default} />
       </Pressable>
@@ -238,15 +284,90 @@ function RecordSectionHeader({ title, count }: { title: string; count: number })
   );
 }
 
-function EmptyRecords() {
+export function EmptyRecords() {
   return <Text style={styles.emptyMessage}>아직 작성한 기록이 없어요.</Text>;
+}
+
+// 시안: 앨범상세 스켈레톤 (디자인 최종 > 4862:65242)
+const SKELETON_TRACK_COUNT = 4;
+const SKELETON_MY_RECORD_COUNT = 3;
+// 첫 항목은 코멘트 없는 기록, 나머지는 코멘트 있는 기록
+const SKELETON_OTHER_RECORDS = [false, true, true];
+
+function MusicDetailSkeleton({
+  mode,
+  musicId,
+  onViewAll,
+}: {
+  mode: MusicDetailMode;
+  musicId: string;
+  onViewAll: (type: 'mine' | 'others') => void;
+}) {
+  return (
+    <View accessibilityLabel="불러오는 중" accessibilityState={{ busy: true }}>
+      <View style={[styles.header, styles.skeletonHeader]}>
+        <Bone width="100%" height={175} radius={unit[8]} />
+        <View style={styles.skeletonInfo}>
+          <Bone width="100%" height={unit[24]} radius={unit[4]} />
+          <View style={styles.skeletonMeta}>
+            <Bone width="100%" height={unit[16]} />
+            <Bone width="100%" height={unit[16]} />
+            <Bone width={80} height={unit[14]} />
+          </View>
+        </View>
+        <RecordButton mode={mode} musicId={musicId} />
+      </View>
+
+      {mode === 'album' && (
+        <>
+          <View style={styles.area} />
+          <View style={styles.skeletonTrackSummary} />
+          {Array.from({ length: SKELETON_TRACK_COUNT }, (_, index) => (
+            <View key={index} style={styles.trackItem}>
+              <Bone width={243} height={unit[24]} radius={unit[4]} />
+              <ChevronRightSmIcon />
+            </View>
+          ))}
+        </>
+      )}
+
+      <View style={styles.area} />
+      <RecordSectionHeader title="나의 기록" onViewAll={() => onViewAll('mine')} />
+      {Array.from({ length: SKELETON_MY_RECORD_COUNT }, (_, index) => (
+        <View key={index}>
+          {index > 0 && <View style={styles.divider} />}
+          <View style={styles.myRecord}>
+            <Bone width={56} height={unit[10]} />
+            <Bone width="100%" height={unit[16]} />
+            <Bone width={49} height={unit[12]} />
+          </View>
+        </View>
+      ))}
+
+      <View style={styles.area} />
+      <RecordSectionHeader title="타인의 기록" onViewAll={() => onViewAll('others')} />
+      {SKELETON_OTHER_RECORDS.map((hasComment, index) => (
+        <View key={index}>
+          {index > 0 && <View style={styles.divider} />}
+          <OtherRecordItemSkeleton comment={hasComment} />
+        </View>
+      ))}
+    </View>
+  );
 }
 
 export default function MusicDetailScreen({ mode }: { mode: MusicDetailMode }) {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const detail = getMusicDetail(mode, id);
+  const loading = useDemoLoading();
   const topAreaHeight = insets.top + TOP_BAR_HEIGHT;
+
+  const openRecordList = (type: 'mine' | 'others') =>
+    router.push({
+      pathname: mode === 'album' ? '/music/album/[id]/records' : '/music/track/[id]/records',
+      params: { id, type },
+    });
 
   return (
     <View style={styles.screen}>
@@ -259,35 +380,51 @@ export default function MusicDetailScreen({ mode }: { mode: MusicDetailMode }) {
         }}
         showsVerticalScrollIndicator={false}
       >
-        <MusicHeader detail={detail} mode={mode} />
-
-        {detail.tracks.length > 0 && <TrackSection detail={detail} />}
-
-        <View style={styles.area} />
-        <RecordSectionHeader title="나의 기록" count={detail.myRecordCount} />
-        {detail.myRecords.length > 0 ? (
-          detail.myRecords.map((record) => <MyRecordItem key={record.id} record={record} />)
+        {loading ? (
+          <MusicDetailSkeleton mode={mode} musicId={id} onViewAll={openRecordList} />
         ) : (
-          <EmptyRecords />
-        )}
+          <>
+            <MusicHeader detail={detail} mode={mode} musicId={id} />
 
-        <View style={styles.area} />
-        <RecordSectionHeader title="타인의 기록" count={detail.otherRecordCount} />
-        {detail.otherRecords.length > 0 ? (
-          detail.otherRecords.map((record, index) => (
-            <View key={record.id}>
-              {index > 0 && <View style={styles.divider} />}
-              <OtherRecordItem record={record} />
-            </View>
-          ))
-        ) : (
-          <EmptyRecords />
+            {detail.tracks.length > 0 && <TrackSection detail={detail} />}
+
+            <View style={styles.area} />
+            <RecordSectionHeader
+              title="나의 기록"
+              count={detail.myRecordCount}
+              onViewAll={() => openRecordList('mine')}
+            />
+            {detail.myRecords.length > 0 ? (
+              detail.myRecords
+                .slice(0, MY_RECORD_PREVIEW_LIMIT)
+                .map((record) => <MyRecordItem key={record.id} record={record} />)
+            ) : (
+              <EmptyRecords />
+            )}
+
+            <View style={styles.area} />
+            <RecordSectionHeader
+              title="타인의 기록"
+              count={detail.otherRecordCount}
+              onViewAll={() => openRecordList('others')}
+            />
+            {detail.otherRecords.length > 0 ? (
+              detail.otherRecords.slice(0, OTHER_RECORD_PREVIEW_LIMIT).map((record, index) => (
+                <View key={record.id}>
+                  {index > 0 && <View style={styles.divider} />}
+                  <OtherRecordItem record={record} />
+                </View>
+              ))
+            ) : (
+              <EmptyRecords />
+            )}
+          </>
         )}
       </ScrollView>
 
       <LinearGradient
         colors={[SCREEN_BACKGROUND, withOpacity(SCREEN_BACKGROUND, 0)]}
-        style={[styles.topArea, { height: topAreaHeight, paddingTop: insets.top }]}
+        style={[styles.topArea, { height: topAreaHeight, paddingTop: insets.top + unit[20] }]}
       >
         <BackButton />
       </LinearGradient>
@@ -306,18 +443,18 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    justifyContent: 'center',
     paddingHorizontal: unit[20],
     pointerEvents: 'box-none',
   },
 
+  // 시안 TopBarBackButton: 32px, radius 4
   backButton: {
-    width: unit[40],
-    height: unit[40],
+    width: unit[32],
+    height: unit[32],
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.s,
-    backgroundColor: componentTokens.button.secondary.background.default,
+    borderRadius: unit[4],
+    backgroundColor: componentTokens.topBar.background.default,
   },
 
   header: {
@@ -522,12 +659,6 @@ const styles = StyleSheet.create({
     color: sectionHeader.text.default,
   },
 
-  rating: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 1.67,
-  },
-
   myRecord: {
     gap: unit[8],
     paddingHorizontal: unit[22],
@@ -554,18 +685,10 @@ const styles = StyleSheet.create({
   },
 
   avatar: {
-    width: AVATAR_SIZE,
-    height: AVATAR_SIZE,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    borderRadius: AVATAR_SIZE / 2,
     backgroundColor: primitiveTokens.color.neutral[200],
-  },
-
-  avatarImage: {
-    width: AVATAR_SIZE,
-    height: AVATAR_SIZE,
   },
 
   recordComment: {
@@ -580,6 +703,26 @@ const styles = StyleSheet.create({
     height: 1,
     marginHorizontal: unit[20],
     backgroundColor: recordTokens.othersRecordItem.border.divider,
+  },
+
+  // 시안 스켈레톤 MusicDetailHeader: gap 28
+  skeletonHeader: {
+    gap: 28,
+  },
+
+  skeletonInfo: {
+    alignSelf: 'stretch',
+    gap: unit[8],
+  },
+
+  skeletonMeta: {
+    width: 180,
+    gap: unit[4],
+  },
+
+  // 로딩 중에는 곡 수 / 재생 시간을 모르므로 높이만 유지
+  skeletonTrackSummary: {
+    height: typography.body1.lineHeight + unit[12] * 2,
   },
 
   emptyMessage: {

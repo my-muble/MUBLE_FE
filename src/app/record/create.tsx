@@ -1,5 +1,15 @@
-import { PlaceholderScreen } from '@/components/common/PlaceholderScreen';
+import { useLocalSearchParams } from 'expo-router';
+
+import type { MusicDetailMode } from '@/features/music/musicData';
+import RecordFormScreen from '@/features/record/RecordFormScreen';
 
 export default function Screen() {
-  return <PlaceholderScreen title="기록 작성" description="별점 · 코멘트 · 공개 범위" />;
+  const { mode, musicId } = useLocalSearchParams<{ mode?: string; musicId: string }>();
+
+  return (
+    <RecordFormScreen
+      mode={(mode === 'track' ? 'track' : 'album') satisfies MusicDetailMode}
+      musicId={musicId}
+    />
+  );
 }

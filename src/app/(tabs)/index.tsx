@@ -48,12 +48,7 @@ export default function HomeTab() {
       records={records}
       onSearchPress={() => router.push('/search')}
       onAlbumPress={(id) => router.push({ pathname: '/music/album/[id]', params: { id } })}
-      onRecordPress={({ musicId, musicType }) => {
-        router.push({
-          pathname: musicType === 'ALBUM' ? '/music/album/[id]' : '/music/track/[id]',
-          params: { id: musicId },
-        });
-      }}
+      onRecordPress={({ id }) => router.push({ pathname: '/record/public/[id]', params: { id } })}
     />
   );
 }
