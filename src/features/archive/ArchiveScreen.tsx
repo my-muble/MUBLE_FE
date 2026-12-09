@@ -8,16 +8,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { componentTokens, layout, primitiveTokens, typography } from '@/styles';
 
 import ArchiveAlbumList from './ArchiveAlbumList';
-import type { ArchiveAlbumListItem } from './archiveAlbumListData';
+import ArchiveAlbumsStatus from './ArchiveAlbumsStatus';
 import ArchiveDateCard from './ArchiveDateCard';
 import ArchiveEmptyState from './ArchiveEmptyState';
 import { getArchiveMonths, getArchiveYears, type ArchiveTimelineData } from './archiveTimeline';
 import ArchiveYearSelect from './ArchiveYearSelect';
+import useArchiveAlbums from './useArchiveAlbums';
 
 type ArchiveScreenProps = ArchiveTimelineData & {
   onDatePress?: (date: string) => void;
   onRecordPress?: () => void;
-  albumItems?: readonly ArchiveAlbumListItem[];
   onAlbumPress?: (id: string) => void;
 };
 
@@ -44,10 +44,10 @@ export default function ArchiveScreen({
   latestYear,
   onDatePress,
   onRecordPress,
-  albumItems = [],
   onAlbumPress,
 }: ArchiveScreenProps) {
   const [tab, setTab] = useState<ArchiveTab>('timeline');
+  const albums = useArchiveAlbums(tab === 'album');
   const [year, setYear] = useState<number>();
   const [yearMenuOpen, setYearMenuOpen] = useState(false);
   const [cardWidth, setCardWidth] = useState(0);
@@ -69,6 +69,7 @@ export default function ArchiveScreen({
   );
 
   const selectTab = (nextTab: ArchiveTab) => {
+    if (nextTab === 'album' && tab !== 'album') albums.reload();
     setTab(nextTab);
     setYearMenuOpen(false);
   };
@@ -105,9 +106,23 @@ export default function ArchiveScreen({
         </View>
       </View>
 
-      {tab === 'album' && albumItems.length > 0 ? (
-        <ArchiveAlbumList albums={albumItems} onAlbumPress={onAlbumPress} />
-      ) : days.length === 0 || tab === 'album' ? (
+      {tab === 'album' ? (
+        albums.state.status === 'loading' ? (
+          <ArchiveAlbumsStatus />
+        ) : albums.state.status === 'error' ? (
+          <ArchiveAlbumsStatus message={albums.state.message} onRetry={albums.reload} />
+        ) : albums.state.data.albumCount === 0 ? (
+          <ArchiveEmptyState onRecordPress={onRecordPress} />
+        ) : (
+          <ArchiveAlbumList
+            albums={albums.state.data.albums}
+            albumCount={albums.state.data.albumCount}
+            sort={albums.sort}
+            onSortChange={albums.selectSort}
+            onAlbumPress={onAlbumPress}
+          />
+        )
+      ) : days.length === 0 ? (
         <ArchiveEmptyState onRecordPress={onRecordPress} />
       ) : (
         tab === 'timeline' && (

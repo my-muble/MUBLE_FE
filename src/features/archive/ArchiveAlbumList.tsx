@@ -5,17 +5,28 @@ import { BackHandler, FlatList, Pressable, StyleSheet, Text, View } from 'react-
 
 import { componentTokens, layout, primitiveTokens, semanticTokens, typography } from '@/styles';
 
-import { sortArchiveAlbumsByRecent, type ArchiveAlbumListItem } from './archiveAlbumListData';
+import type { ArchiveAlbumSort } from './api/archiveAlbumsApi';
+import type { ArchiveAlbumListItem } from './archiveAlbumListData';
 import ArchiveAlbumShelf from './ArchiveAlbumShelf';
 
 const { unit } = primitiveTokens;
 const { dropdown, sectionHeader } = componentTokens;
+const sortOptions = [
+  { value: 'LATEST', label: '최근순' },
+  { value: 'MOST_RECORDED', label: '기록 많은 순' },
+] as const;
 
 export default function ArchiveAlbumList({
   albums,
+  albumCount,
+  sort,
+  onSortChange,
   onAlbumPress,
 }: {
   albums: readonly ArchiveAlbumListItem[];
+  albumCount: number;
+  sort: ArchiveAlbumSort;
+  onSortChange: (sort: ArchiveAlbumSort) => void;
   onAlbumPress?: (id: string) => void;
 }) {
   const list = useRef<FlatList<ArchiveAlbumListItem[]>>(null);
@@ -26,13 +37,13 @@ export default function ArchiveAlbumList({
   const [contentHeight, setContentHeight] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(0);
   const [awayFromTop, setAwayFromTop] = useState(false);
-  const sorted = useMemo(() => sortArchiveAlbumsByRecent(albums), [albums]);
+  const sortLabel = sortOptions.find(({ value }) => value === sort)!.label;
   const shelves = useMemo(
     () =>
-      Array.from({ length: Math.ceil(sorted.length / 3) }, (_, index) =>
-        sorted.slice(index * 3, index * 3 + 3),
+      Array.from({ length: Math.ceil(albums.length / 3) }, (_, index) =>
+        albums.slice(index * 3, index * 3 + 3),
       ),
-    [sorted],
+    [albums],
   );
 
   useFocusEffect(
@@ -68,7 +79,7 @@ export default function ArchiveAlbumList({
       }}
     >
       <View style={styles.toolbar}>
-        <Text style={styles.total}>{albums.length} 앨범</Text>
+        <Text style={styles.total}>{albumCount} 앨범</Text>
       </View>
       {width > 0 && (
         <FlatList
@@ -111,12 +122,12 @@ export default function ArchiveAlbumList({
       <View style={styles.sort}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="앨범 정렬, 최근순"
+          accessibilityLabel={`앨범 정렬, ${sortLabel}`}
           aria-expanded={menuOpen}
           onPress={() => setMenuOpen((open) => !open)}
           style={styles.trigger}
         >
-          <Text style={styles.sortLabel}>최근순</Text>
+          <Text style={styles.sortLabel}>{sortLabel}</Text>
           <Image
             source={
               menuOpen
@@ -127,14 +138,23 @@ export default function ArchiveAlbumList({
           />
         </Pressable>
         {menuOpen && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="최근순 선택"
-            onPress={() => setMenuOpen(false)}
-            style={styles.option}
-          >
-            <Text style={styles.sortLabel}>최근순</Text>
-          </Pressable>
+          <View>
+            {sortOptions.map(({ value, label }) => (
+              <Pressable
+                key={value}
+                accessibilityRole="button"
+                accessibilityLabel={`${label} 선택`}
+                accessibilityState={{ selected: sort === value }}
+                onPress={() => {
+                  setMenuOpen(false);
+                  onSortChange(value);
+                }}
+                style={styles.option}
+              >
+                <Text style={styles.sortLabel}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
         )}
       </View>
     </View>
