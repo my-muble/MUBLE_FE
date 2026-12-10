@@ -321,9 +321,9 @@ function RecordSection({
               <View key={item} style={styles.recordSkeletonCard}>
                 <Bone width={226} height={226} radius={radius.s} />
                 <View style={styles.recordSkeletonInfo}>
-                  <Bone width={118} height={14} />
-                  <Bone width={155} height={14} />
-                  <Bone width={92} height={14} />
+                  <Bone width={118} height={14} backgroundColor={colors.gray[100]} />
+                  <Bone width={155} height={14} backgroundColor={colors.gray[100]} />
+                  <Bone width={92} height={14} backgroundColor={colors.gray[100]} />
                 </View>
               </View>
             ))}

@@ -476,14 +476,19 @@ function SearchResultSkeleton({ activeTab }: { activeTab: SearchTab }) {
             <Bone width={section.id === 'artist' ? 72 : 40} height={24} />
           </View>
           {section.id === 'artist' && activeTab === 'all' ? (
-            <View style={[styles.resultSkeletonRow, styles.largeResultSkeletonRow]}>
-              <Bone width={64} height={64} radius={32} />
-              <View style={styles.resultSkeletonInfo}>
-                <Bone width="48%" height={14} />
-                <Bone width="62%" height={14} />
-              </View>
-              <Bone width={10} height={16} />
-            </View>
+            <ScrollView
+              horizontal
+              nestedScrollEnabled
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.artistSkeletonList}
+            >
+              {Array.from({ length: 4 }, (_, item) => (
+                <View key={item} style={styles.artistSkeletonCard}>
+                  <Bone width={64} height={64} radius={32} />
+                  <Bone width={52} height={18} />
+                </View>
+              ))}
+            </ScrollView>
           ) : section.id === 'album' && activeTab === 'all' ? (
             <View style={styles.albumSkeletonGrid}>
               {[0, 1, 2, 3, 4, 5].map((item) => (
@@ -500,13 +505,14 @@ function SearchResultSkeleton({ activeTab }: { activeTab: SearchTab }) {
                 key={item}
                 style={[
                   styles.resultSkeletonRow,
-                  section.id === 'album' && styles.largeResultSkeletonRow,
+                  (section.id === 'album' || section.id === 'artist') &&
+                    styles.largeResultSkeletonRow,
                 ]}
               >
                 <Bone
-                  width={section.id === 'artist' ? 32 : section.id === 'album' ? 64 : 42}
-                  height={section.id === 'artist' ? 32 : section.id === 'album' ? 64 : 42}
-                  radius={section.id === 'artist' ? 16 : 4}
+                  width={section.id === 'artist' || section.id === 'album' ? 64 : 42}
+                  height={section.id === 'artist' || section.id === 'album' ? 64 : 42}
+                  radius={section.id === 'artist' ? 32 : 4}
                 />
                 <View style={styles.resultSkeletonInfo}>
                   <Bone width="62%" height={14} />
@@ -801,10 +807,22 @@ const styles = StyleSheet.create({
 
   largeResultSkeletonRow: {
     height: 76,
+    gap: 12,
   },
 
   resultSkeletonInfo: {
     flex: 1,
+    gap: 6,
+  },
+
+  artistSkeletonList: {
+    paddingHorizontal: 20,
+    gap: 12,
+  },
+
+  artistSkeletonCard: {
+    width: 72,
+    alignItems: 'center',
     gap: 6,
   },
 

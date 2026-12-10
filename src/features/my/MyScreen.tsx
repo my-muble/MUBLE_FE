@@ -383,7 +383,15 @@ export default function MyScreen() {
       >
         <MyHeader onSettingsPress={() => router.push('/my/settings')} />
 
-        <View style={styles.profileSection}>
+        <View
+          style={styles.profileSection}
+          accessible={profileLoading && !profile.nickname}
+          accessibilityRole={profileLoading && !profile.nickname ? 'progressbar' : undefined}
+          accessibilityLabel={
+            profileLoading && !profile.nickname ? '프로필 정보를 불러오는 중입니다' : undefined
+          }
+          accessibilityState={profileLoading && !profile.nickname ? { busy: true } : undefined}
+        >
           {profileLoading && !profile.nickname ? (
             <Bone width={150} height={129} radius={8} />
           ) : (
@@ -474,7 +482,13 @@ function StatisticsSkeleton() {
   const boneColor = colors.gray[100];
 
   return (
-    <View style={styles.statisticsSkeleton}>
+    <View
+      style={styles.statisticsSkeleton}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel="기록 통계를 불러오는 중입니다"
+      accessibilityState={{ busy: true }}
+    >
       <View style={styles.recordCountCard}>
         {[0, 1, 2].map((item) => (
           <View key={item} style={[styles.countItem, item > 0 && styles.countDivider]}>
