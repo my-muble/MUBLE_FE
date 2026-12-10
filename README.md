@@ -18,6 +18,14 @@
 
 ---
 
+## 👥 Frontend Team
+
+<div align="center">
+  <img src="./docs/team/frontend-team.png" width="100%" alt="MUBLE 프론트엔드 팀 소개">
+</div>
+
+---
+
 ## 📱 Support
 
 | Platform | Minimum Version     |
@@ -146,16 +154,12 @@ PR → dev
   ↓
 CI / CodeRabbit Review
   ↓
-팀원 Approve
-  ↓
 Merge
 ```
 
 - 하나의 PR에는 하나의 목적만 포함합니다.
 - UI 변경 시 캡처 또는 영상을 첨부합니다.
-- 팀원 1명 이상 Approve 후 Merge합니다.
-- Merge 완료 후 작업 브랜치는 삭제합니다.
 
 ---
 
-_Dear Music, Love MUBLE._ ♡
+<div align="center"><em>Dear Music, Love MUBLE.</em> ♡</div>
