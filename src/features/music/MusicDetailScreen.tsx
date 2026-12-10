@@ -26,6 +26,7 @@ import {
 import { getMusicDetail, getMusicRecords, resolveMusicId } from './api/musicApi';
 import {
   useLoad,
+  useRefreshOnFocus,
   type MusicDetail,
   type MusicDetailMode,
   type MusicRecord,
@@ -419,7 +420,8 @@ export default function MusicDetailScreen({ mode }: { mode: MusicDetailMode }) {
     },
     [mode, id, albumId],
   );
-  const { data, loading, error, reload } = useLoad(load);
+  const { data, loading, error, reload, refresh } = useLoad(load);
+  useRefreshOnFocus(refresh);
   const topAreaHeight = insets.top + TOP_BAR_HEIGHT;
 
   const openRecordList = (type: 'mine' | 'others') =>
