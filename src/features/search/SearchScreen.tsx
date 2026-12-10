@@ -244,7 +244,13 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
             <Text style={styles.recentHeading}>최근 검색</Text>
 
             {isHistoryLoading ? (
-              <View style={styles.recentSkeletonList}>
+              <View
+                style={styles.recentSkeletonList}
+                accessible
+                accessibilityRole="progressbar"
+                accessibilityLabel="최근 검색어를 불러오는 중입니다"
+                accessibilityState={{ busy: true }}
+              >
                 {[200, 65, 39].map((width, index) => (
                   <View key={index} style={styles.recentRow}>
                     <Bone width={width} height={16} />
@@ -288,7 +294,12 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
           contentContainerStyle={styles.previewContent}
         >
           {visiblePreview?.status === 'loading' && (
-            <View style={styles.previewSkeleton}>
+            <View
+              accessible
+              accessibilityRole="progressbar"
+              accessibilityLabel="검색 미리보기를 불러오는 중입니다"
+              accessibilityState={{ busy: true }}
+            >
               <View style={styles.previewSuggestionList}>
                 {[0, 1, 2, 3].map((item) => (
                   <View key={item} style={styles.previewSuggestionRow}>
@@ -436,7 +447,12 @@ function SearchResultSkeleton({ activeTab }: { activeTab: SearchTab }) {
         ];
 
   return (
-    <View>
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel="검색 결과를 불러오는 중입니다"
+      accessibilityState={{ busy: true }}
+    >
       {sections.map((section) => (
         <View
           key={section.id}
@@ -726,10 +742,6 @@ const styles = StyleSheet.create({
     gap: 0,
   },
 
-  previewSkeleton: {
-    paddingTop: 0,
-  },
-
   previewSuggestionList: {
     height: 180,
   },
@@ -796,7 +808,6 @@ const styles = StyleSheet.create({
   },
 
   albumSkeletonCard: {
-    height: 153,
     gap: 8,
   },
 });

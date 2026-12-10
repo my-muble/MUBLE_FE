@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { type DimensionValue, View } from 'react-native';
+import { type ColorValue, type DimensionValue, View } from 'react-native';
 
 import { primitiveTokens } from '@/styles';
 
@@ -10,10 +10,12 @@ export function Bone({
   width,
   height,
   radius = unit[2],
+  backgroundColor = primitiveTokens.color.neutral[50],
 }: {
   width: DimensionValue;
   height: number;
   radius?: number;
+  backgroundColor?: ColorValue;
 }) {
   return (
     <View
@@ -21,7 +23,7 @@ export function Bone({
         width,
         height,
         borderRadius: radius,
-        backgroundColor: primitiveTokens.color.neutral[50],
+        backgroundColor,
       }}
     />
   );

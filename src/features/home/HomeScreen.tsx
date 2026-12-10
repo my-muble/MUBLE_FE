@@ -329,6 +329,7 @@ function RecordSection({
             ))}
           </View>
         </ScrollView>
+        <View style={styles.paginationSkeleton} />
       </View>
     );
   }
@@ -646,6 +647,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     paddingHorizontal: layout.screenPaddingHorizontal,
     gap: RECORD_GAP,
+  },
+
+  paginationSkeleton: {
+    height: 39,
   },
 
   recordSkeletonInfo: {

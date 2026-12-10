@@ -471,25 +471,27 @@ export default function MyScreen() {
 }
 
 function StatisticsSkeleton() {
+  const boneColor = colors.gray[100];
+
   return (
     <View style={styles.statisticsSkeleton}>
       <View style={styles.recordCountCard}>
         {[0, 1, 2].map((item) => (
           <View key={item} style={[styles.countItem, item > 0 && styles.countDivider]}>
-            <Bone width={42} height={14} />
-            <Bone width={34} height={24} />
+            <Bone width={42} height={14} backgroundColor={boneColor} />
+            <Bone width={34} height={24} backgroundColor={boneColor} />
           </View>
         ))}
       </View>
       <View style={styles.ratingSkeletonCard}>
         <View style={styles.ratingSkeletonHeader}>
-          <Bone width={64} height={16} />
-          <Bone width={80} height={14} />
+          <Bone width={64} height={16} backgroundColor={boneColor} />
+          <Bone width={80} height={14} backgroundColor={boneColor} />
         </View>
-        <Bone width={120} height={26} />
+        <Bone width={120} height={26} backgroundColor={boneColor} />
         <View style={styles.chartSkeleton}>
           {[28, 48, 36, 62, 44, 72, 34, 54, 40, 64, 30].map((height, item) => (
-            <Bone key={item} width={16} height={height} radius={3} />
+            <Bone key={item} width={16} height={height} radius={3} backgroundColor={boneColor} />
           ))}
         </View>
       </View>
