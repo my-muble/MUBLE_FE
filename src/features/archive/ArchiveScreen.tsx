@@ -12,6 +12,7 @@ import ArchiveAlbumList from './ArchiveAlbumList';
 import ArchiveAlbumsStatus from './ArchiveAlbumsStatus';
 import ArchiveDateCard from './ArchiveDateCard';
 import ArchiveEmptyState from './ArchiveEmptyState';
+import ArchiveRefreshBoundary from './ArchiveRefreshBoundary';
 import { getArchiveMonths, getArchiveYears } from './archiveTimeline';
 import ArchiveYearSelect from './ArchiveYearSelect';
 import useArchiveAlbums from './useArchiveAlbums';
@@ -96,7 +97,6 @@ export default function ArchiveScreen({
   );
 
   const selectTab = (nextTab: ArchiveTab) => {
-    if (nextTab === 'album' && tab !== 'album') albums.reload();
     setTab(nextTab);
     setYearMenuOpen(false);
   };
@@ -212,6 +212,10 @@ export default function ArchiveScreen({
           </View>
         )
       )}
+      <ArchiveRefreshBoundary
+        message={tab === 'album' ? albums.refreshError : timeline.refreshError}
+        onRetry={tab === 'album' ? albums.reload : timeline.retry}
+      />
     </SafeAreaView>
   );
 }

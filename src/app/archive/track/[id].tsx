@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 
 import { getArchiveTrackDetail } from '@/features/archive/api/archiveDetailsApi';
 import ArchiveDetailStatus from '@/features/archive/ArchiveDetailStatus';
+import ArchiveRefreshBoundary from '@/features/archive/ArchiveRefreshBoundary';
 import ArchiveTrackDetailScreen from '@/features/archive/ArchiveTrackDetailScreen';
 import useArchiveDetail from '@/features/archive/useArchiveDetail';
 import useArchiveTrackRecordAction from '@/features/archive/useArchiveTrackRecordAction';
@@ -16,7 +17,7 @@ export default function ArchiveTrackRoute() {
     (signal: AbortSignal) => getArchiveTrackDetail(albumKey!, trackKey!, signal),
     [albumKey, trackKey],
   );
-  const { state, retry } = useArchiveDetail(requestKey, load);
+  const { state, retry, refreshError } = useArchiveDetail(requestKey, load);
   const recordAction = useArchiveTrackRecordAction(
     state.status === 'success' ? state.data : undefined,
   );
@@ -36,6 +37,8 @@ export default function ArchiveTrackRoute() {
     );
   }
   return (
-    <ArchiveTrackDetailScreen key={id} detail={state.data} onBack={onBack} {...recordAction} />
+    <ArchiveRefreshBoundary message={refreshError} onRetry={retry}>
+      <ArchiveTrackDetailScreen key={id} detail={state.data} onBack={onBack} {...recordAction} />
+    </ArchiveRefreshBoundary>
   );
 }

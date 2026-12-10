@@ -4,6 +4,7 @@ import { useCallback } from 'react';
 import { getArchiveDateDetail, isArchiveDate } from '@/features/archive/api/archiveTimelineApi';
 import ArchiveDateDetailScreen from '@/features/archive/ArchiveDateDetailScreen';
 import ArchiveDetailStatus from '@/features/archive/ArchiveDetailStatus';
+import ArchiveRefreshBoundary from '@/features/archive/ArchiveRefreshBoundary';
 import useArchiveFocusedRequest from '@/features/archive/useArchiveFocusedRequest';
 
 export default function ArchiveDateDetailRoute() {
@@ -13,7 +14,7 @@ export default function ArchiveDateDetailRoute() {
     (signal: AbortSignal) => getArchiveDateDetail(validDate!, signal),
     [validDate],
   );
-  const { state, retry } = useArchiveFocusedRequest(validDate, load);
+  const { state, retry, refreshError } = useArchiveFocusedRequest(validDate, load);
   const onBack = () => (router.canGoBack() ? router.back() : router.replace('/archive'));
 
   if (!validDate || (state.status === 'success' && state.data.recordCount === 0)) {
@@ -31,11 +32,13 @@ export default function ArchiveDateDetailRoute() {
   }
 
   return (
-    <ArchiveDateDetailScreen
-      key={date}
-      detail={state.data}
-      onAlbumPress={(id) => router.push({ pathname: '/archive/album/[id]', params: { id } })}
-      onBack={onBack}
-    />
+    <ArchiveRefreshBoundary message={refreshError} onRetry={retry}>
+      <ArchiveDateDetailScreen
+        key={date}
+        detail={state.data}
+        onAlbumPress={(id) => router.push({ pathname: '/archive/album/[id]', params: { id } })}
+        onBack={onBack}
+      />
+    </ArchiveRefreshBoundary>
   );
 }

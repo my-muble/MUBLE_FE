@@ -4,6 +4,7 @@ import { useCallback } from 'react';
 import { getArchiveAlbumRecords } from '@/features/archive/api/archiveDetailsApi';
 import ArchiveAlbumDetailScreen from '@/features/archive/ArchiveAlbumDetailScreen';
 import ArchiveDetailStatus from '@/features/archive/ArchiveDetailStatus';
+import ArchiveRefreshBoundary from '@/features/archive/ArchiveRefreshBoundary';
 import useArchiveDetail from '@/features/archive/useArchiveDetail';
 
 export default function ArchiveAlbumRecordsRoute() {
@@ -13,7 +14,7 @@ export default function ArchiveAlbumRecordsRoute() {
     (signal: AbortSignal) => getArchiveAlbumRecords(albumKey!, signal),
     [albumKey],
   );
-  const { state, retry } = useArchiveDetail(albumKey, load);
+  const { state, retry, refreshError } = useArchiveDetail(albumKey, load);
   const onBack = () =>
     router.canGoBack()
       ? router.back()
@@ -29,5 +30,9 @@ export default function ArchiveAlbumRecordsRoute() {
       />
     );
   }
-  return <ArchiveAlbumDetailScreen key={id} detail={state.data} allRecords onBack={onBack} />;
+  return (
+    <ArchiveRefreshBoundary message={refreshError} onRetry={retry}>
+      <ArchiveAlbumDetailScreen key={id} detail={state.data} allRecords onBack={onBack} />
+    </ArchiveRefreshBoundary>
+  );
 }

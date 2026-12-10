@@ -2,7 +2,9 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 type Result<T> =
-  { status: 'loading' } | { status: 'success'; data: T } | { status: 'error'; message: string };
+  | { status: 'loading' }
+  | { status: 'success'; data: T; refreshError?: string }
+  | { status: 'error'; message: string };
 
 export default function useArchiveFocusedRequest<T>(
   requestKey: string | undefined,
@@ -19,23 +21,38 @@ export default function useArchiveFocusedRequest<T>(
     useCallback(() => {
       if (!requestKey) return;
       const controller = new AbortController();
-      setSettled(undefined);
+      setSettled((previous) =>
+        previous?.key === requestKey && previous.result.status === 'success'
+          ? previous
+          : { key: requestKey, attempt, result: { status: 'loading' } },
+      );
       void Promise.resolve()
-        .then(() => load(controller.signal))
+        .then(() => {
+          if (controller.signal.aborted) throw new Error('요청이 취소되었습니다.');
+          return load(controller.signal);
+        })
         .then((data) => {
           if (!controller.signal.aborted) {
-            setSettled({ key: requestKey, attempt, result: { status: 'success', data } });
+            setSettled((previous) =>
+              controller.signal.aborted
+                ? previous
+                : { key: requestKey, attempt, result: { status: 'success', data } },
+            );
           }
         })
         .catch((cause: unknown) => {
           if (!controller.signal.aborted) {
-            setSettled({
-              key: requestKey,
-              attempt,
-              result: {
-                status: 'error',
-                message: cause instanceof Error ? cause.message : '기록을 불러오지 못했어요.',
-              },
+            const message = cause instanceof Error ? cause.message : '기록을 불러오지 못했어요.';
+            setSettled((previous) => {
+              if (controller.signal.aborted) return previous;
+              return {
+                key: requestKey,
+                attempt,
+                result:
+                  previous?.key === requestKey && previous.result.status === 'success'
+                    ? { ...previous.result, refreshError: message }
+                    : { status: 'error', message },
+              };
             });
           }
         });
@@ -44,9 +61,15 @@ export default function useArchiveFocusedRequest<T>(
   );
 
   const state: Result<T> =
-    settled?.key === requestKey && settled?.attempt === attempt
+    requestKey &&
+    settled?.key === requestKey &&
+    (settled.result.status === 'success' || settled.attempt === attempt)
       ? settled.result
       : { status: 'loading' };
 
-  return { state, retry: () => setAttempt((value) => value + 1) };
+  return {
+    state,
+    retry: () => setAttempt((value) => value + 1),
+    refreshError: state.status === 'success' ? state.refreshError : undefined,
+  };
 }

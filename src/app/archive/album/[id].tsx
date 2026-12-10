@@ -4,6 +4,7 @@ import { useCallback } from 'react';
 import { getArchiveAlbumDetail } from '@/features/archive/api/archiveDetailsApi';
 import ArchiveAlbumDetailScreen from '@/features/archive/ArchiveAlbumDetailScreen';
 import ArchiveDetailStatus from '@/features/archive/ArchiveDetailStatus';
+import ArchiveRefreshBoundary from '@/features/archive/ArchiveRefreshBoundary';
 import useArchiveDetail from '@/features/archive/useArchiveDetail';
 
 export default function ArchiveAlbumRoute() {
@@ -13,7 +14,7 @@ export default function ArchiveAlbumRoute() {
     (signal: AbortSignal) => getArchiveAlbumDetail(albumKey!, signal),
     [albumKey],
   );
-  const { state, retry } = useArchiveDetail(albumKey, load);
+  const { state, retry, refreshError } = useArchiveDetail(albumKey, load);
   const onBack = () => (router.canGoBack() ? router.back() : router.replace('/archive'));
   if (state.status !== 'success') {
     return (
@@ -26,22 +27,24 @@ export default function ArchiveAlbumRoute() {
   }
 
   return (
-    <ArchiveAlbumDetailScreen
-      key={id}
-      detail={state.data}
-      onBack={onBack}
-      onTrackPress={(trackKey) =>
-        router.push({
-          pathname: '/archive/track/[id]',
-          params: { id: trackKey, albumKey: state.data.album.id },
-        })
-      }
-      onAllRecordsPress={() =>
-        router.push({
-          pathname: '/archive/album/[id]/records',
-          params: { id: state.data.album.id },
-        })
-      }
-    />
+    <ArchiveRefreshBoundary message={refreshError} onRetry={retry}>
+      <ArchiveAlbumDetailScreen
+        key={id}
+        detail={state.data}
+        onBack={onBack}
+        onTrackPress={(trackKey) =>
+          router.push({
+            pathname: '/archive/track/[id]',
+            params: { id: trackKey, albumKey: state.data.album.id },
+          })
+        }
+        onAllRecordsPress={() =>
+          router.push({
+            pathname: '/archive/album/[id]/records',
+            params: { id: state.data.album.id },
+          })
+        }
+      />
+    </ArchiveRefreshBoundary>
   );
 }
