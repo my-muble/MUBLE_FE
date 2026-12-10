@@ -6,16 +6,11 @@ import { componentTokens, primitiveTokens, typography } from '@/styles';
 import ArchiveRecordEmptyState from './ArchiveRecordEmptyState';
 import ArchiveRecordLayout from './ArchiveRecordLayout';
 import ArchiveRecordTimeline from './ArchiveRecordTimeline';
-import { type ArchiveRecordAlbum } from './archiveRecords';
-import {
-  getArchiveAlbumRecordCount,
-  getArchiveAlbumRecords,
-  getArchiveTrackRecords,
-} from './archiveRecordsMock';
+import type { ArchiveAlbumDetailData } from './api/archiveDetailsApi';
 import ArchiveTrackRow from './ArchiveTrackRow';
 
 type ArchiveAlbumDetailScreenProps = {
-  album: ArchiveRecordAlbum;
+  detail: ArchiveAlbumDetailData;
   allRecords?: boolean;
   onBack: () => void;
   onTrackPress?: (id: string) => void;
@@ -25,26 +20,16 @@ type ArchiveAlbumDetailScreenProps = {
 const { unit } = primitiveTokens;
 
 export default function ArchiveAlbumDetailScreen({
-  album,
+  detail,
   allRecords = false,
   onBack,
   onTrackPress,
   onAllRecordsPress,
 }: ArchiveAlbumDetailScreenProps) {
-  const records = getArchiveAlbumRecords(album.id);
-  const tracks = [...album.tracks].sort((a, b) => a.number - b.number);
-  const trackRecordCount = tracks.reduce(
-    (total, track) => total + getArchiveTrackRecords(track.id).length,
-    0,
-  );
+  const { album, records, tracks, totalRecordCount, albumRecordCount, trackRecordCount } = detail;
 
   return (
-    <ArchiveRecordLayout
-      album={album}
-      title={album.title}
-      count={getArchiveAlbumRecordCount(album.id)}
-      onBack={onBack}
-    >
+    <ArchiveRecordLayout album={album} title={album.title} count={totalRecordCount} onBack={onBack}>
       <View style={styles.sheet}>
         {!allRecords && (
           <>
@@ -52,12 +37,14 @@ export default function ArchiveAlbumDetailScreen({
               <Text style={styles.title}>곡 기록</Text>
               <Text style={styles.count}>{trackRecordCount}</Text>
             </View>
-            {tracks.map((track) => (
+            {tracks.map((track, index) => (
               <ArchiveTrackRow
-                key={track.id}
+                key={`${track.trackKey ?? ''}:${index}`}
                 track={track}
-                count={getArchiveTrackRecords(track.id).length}
-                onPress={() => onTrackPress?.(track.id)}
+                count={track.recordCount}
+                onPress={
+                  track.trackKey && onTrackPress ? () => onTrackPress(track.trackKey!) : undefined
+                }
               />
             ))}
             <View style={styles.gap} />
@@ -65,8 +52,8 @@ export default function ArchiveAlbumDetailScreen({
         )}
         <View style={styles.heading}>
           <Text style={styles.title}>앨범 기록</Text>
-          <Text style={styles.count}>{records.length}</Text>
-          {!allRecords && records.length > 3 && (
+          <Text style={styles.count}>{albumRecordCount}</Text>
+          {!allRecords && albumRecordCount > 3 && (
             <Pressable
               accessibilityRole="button"
               onPress={onAllRecordsPress}

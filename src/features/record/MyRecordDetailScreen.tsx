@@ -1,15 +1,15 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConfirmModal } from '@/components/common/ConfirmModal';
-import { useDemoLoading } from '@/components/common/Skeleton';
 import { LockIcon, LockOpenIcon, MoreIcon, PencilIcon, TrashIcon } from '@/components/common/icons';
-import { Artwork, BackButton, goBack } from '@/features/music/MusicDetailScreen';
-import { getMusicDetail, type MusicDetailMode } from '@/features/music/musicData';
+import { deleteRecord, getRecord } from '@/features/music/api/musicApi';
+import { Artwork, BackButton, goBack, LoadError } from '@/features/music/MusicDetailScreen';
+import { useLoad, useRefreshOnFocus } from '@/features/music/musicData';
 import {
   componentTokens,
   primitiveTokens,
@@ -19,7 +19,7 @@ import {
 } from '@/styles';
 
 import { RatingStars } from './RatingInput';
-import type { MyRecord } from './recordData';
+import type { RecordDetail } from './recordData';
 import { MusicInfoSkeleton, RecordDetailContentSkeleton } from './RecordSkeleton';
 
 const { unit } = primitiveTokens;
@@ -42,22 +42,20 @@ const ARTWORK_HEIGHT = 34.601;
 const RATING_STAR_SIZE = unit[16];
 const RATING_STAR_GAP = 2.667;
 
-export function MusicInfo({ mode, musicId }: { mode: MusicDetailMode; musicId: string }) {
-  const detail = getMusicDetail(mode, musicId);
-
+export function MusicInfo({ music }: { music: RecordDetail['music'] }) {
   return (
     <View style={styles.musicInfo}>
       <View style={styles.artworkFrame}>
         <View style={styles.artworkScale}>
-          <Artwork detail={detail} showLyrics={false} />
+          <Artwork artwork={music.artwork} showLyrics={false} />
         </View>
       </View>
       <View style={styles.musicMetadata}>
         <Text style={styles.musicTitle} numberOfLines={1}>
-          {detail.title}
+          {music.title}
         </Text>
         <Text style={styles.musicArtist} numberOfLines={1}>
-          {detail.artist}
+          {music.artist}
         </Text>
       </View>
     </View>
@@ -96,17 +94,26 @@ function ActionMenu({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => 
   );
 }
 
-export default function MyRecordDetailScreen({ record }: { record: MyRecord }) {
+// 기록 상세 조회. 수정 화면에서 돌아오면 다시 조회한다
+export function useRecordDetail(id: string) {
+  const load = useCallback((signal: AbortSignal) => getRecord(id, signal), [id]);
+  const state = useLoad(load);
+  useRefreshOnFocus(state.refresh);
+  return state;
+}
+
+export default function MyRecordDetailScreen({ id }: { id: string }) {
   const insets = useSafeAreaInsets();
-  const loading = useDemoLoading();
+  const { data: record, loading, error, reload } = useRecordDetail(id);
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const topAreaHeight = insets.top + TOP_BAR_HEIGHT;
 
   const handleEdit = () => {
     setMenuOpen(false);
-    router.push({ pathname: '/record/edit/[id]', params: { id: record.id } });
+    router.push({ pathname: '/record/edit/[id]', params: { id } });
   };
 
   const handleDelete = () => {
@@ -114,10 +121,17 @@ export default function MyRecordDetailScreen({ record }: { record: MyRecord }) {
     setDeleteModalVisible(true);
   };
 
-  const confirmDelete = () => {
-    // TODO: API 연동 시 삭제 요청
-    setDeleteModalVisible(false);
-    goBack();
+  const confirmDelete = async () => {
+    if (deleting) return;
+    setDeleting(true);
+    try {
+      await deleteRecord(id);
+      setDeleteModalVisible(false);
+      goBack();
+    } catch (cause) {
+      setDeleting(false);
+      Alert.alert('기록을 삭제하지 못했어요', cause instanceof Error ? cause.message : undefined);
+    }
   };
 
   return (
@@ -132,29 +146,35 @@ export default function MyRecordDetailScreen({ record }: { record: MyRecord }) {
         showsVerticalScrollIndicator={false}
       >
         {loading ? (
-          <MusicInfoSkeleton />
+          <>
+            <MusicInfoSkeleton />
+            <View style={styles.area} />
+            <RecordDetailContentSkeleton variant="mine" />
+          </>
+        ) : error || !record ? (
+          <LoadError message={error ?? '기록을 불러오지 못했어요.'} onRetry={reload} />
         ) : (
-          <MusicInfo mode={record.mode} musicId={record.musicId} />
+          <>
+            <MusicInfo music={record.music} />
+
+            <View style={styles.area} />
+
+            <View style={styles.content}>
+              {record.rating > 0 && (
+                <RatingStars value={record.rating} size={RATING_STAR_SIZE} gap={RATING_STAR_GAP} />
+              )}
+              {record.comment.length > 0 && <Text style={styles.comment}>{record.comment}</Text>}
+              <Text style={styles.date}>{record.createdAt}</Text>
+            </View>
+
+            <View style={styles.privacy}>
+              {record.isPrivate ? <LockIcon /> : <LockOpenIcon />}
+              <Text style={styles.privacyLabel}>
+                {record.isPrivate ? '나만 보기' : '전체 공개'}
+              </Text>
+            </View>
+          </>
         )}
-
-        <View style={styles.area} />
-
-        {loading ? (
-          <RecordDetailContentSkeleton variant="mine" />
-        ) : (
-          <View style={styles.content}>
-            {record.rating > 0 && (
-              <RatingStars value={record.rating} size={RATING_STAR_SIZE} gap={RATING_STAR_GAP} />
-            )}
-            {record.comment.length > 0 && <Text style={styles.comment}>{record.comment}</Text>}
-            <Text style={styles.date}>{record.createdAt}</Text>
-          </View>
-        )}
-
-        <View style={styles.privacy}>
-          {record.isPrivate ? <LockIcon /> : <LockOpenIcon />}
-          <Text style={styles.privacyLabel}>{record.isPrivate ? '나만 보기' : '전체 공개'}</Text>
-        </View>
       </ScrollView>
 
       {menuOpen && (
@@ -170,15 +190,17 @@ export default function MyRecordDetailScreen({ record }: { record: MyRecord }) {
         style={[styles.topArea, { height: topAreaHeight, paddingTop: insets.top + unit[20] }]}
       >
         <BackButton />
-        <Pressable
-          style={styles.topBarButton}
-          onPress={() => setMenuOpen((open) => !open)}
-          accessibilityRole="button"
-          accessibilityLabel="더보기"
-          aria-expanded={menuOpen}
-        >
-          <MoreIcon />
-        </Pressable>
+        {record?.isOwner && (
+          <Pressable
+            style={styles.topBarButton}
+            onPress={() => setMenuOpen((open) => !open)}
+            accessibilityRole="button"
+            accessibilityLabel="더보기"
+            aria-expanded={menuOpen}
+          >
+            <MoreIcon />
+          </Pressable>
+        )}
       </LinearGradient>
 
       {menuOpen && (
@@ -194,7 +216,7 @@ export default function MyRecordDetailScreen({ record }: { record: MyRecord }) {
         confirmLabel="삭제"
         destructive
         onCancel={() => setDeleteModalVisible(false)}
-        onConfirm={confirmDelete}
+        onConfirm={() => void confirmDelete()}
       />
     </View>
   );

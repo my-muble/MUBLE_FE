@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { componentTokens, primitiveTokens, semanticTokens, typography } from '@/styles';
 
-import type { ArchiveDateDetailAlbum } from './archiveDateDetailMock';
+import type { ArchiveDateDetailAlbum } from './archiveTimeline';
 
 const { unit } = primitiveTokens;
 const { recordItem } = componentTokens.archiveTimeline;
@@ -55,12 +55,14 @@ export default function ArchiveDateAlbumRow({
 
         <View style={styles.metadata}>
           <Text style={styles.recordCount}>{album.recordCount}기록</Text>
-          <View style={styles.rating}>
-            <Image source={require('@/assets/archive/date-star.svg')} style={styles.star} />
-            <Text style={styles.ratingLabel} accessibilityLabel={`평점 ${album.rating}`}>
-              {album.rating.toFixed(1)}
-            </Text>
-          </View>
+          {album.rating !== null && (
+            <View style={styles.rating}>
+              <Image source={require('@/assets/archive/date-star.svg')} style={styles.star} />
+              <Text style={styles.ratingLabel} accessibilityLabel={`평점 ${album.rating}`}>
+                {album.rating.toFixed(1)}
+              </Text>
+            </View>
+          )}
         </View>
 
         <Text style={styles.preview} numberOfLines={1}>

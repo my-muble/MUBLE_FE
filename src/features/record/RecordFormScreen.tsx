@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   BackHandler,
   KeyboardAvoidingView,
   Pressable,
@@ -18,8 +19,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { CheckboxIcon } from '@/components/common/icons';
 import { Toast } from '@/components/common/Toast';
+import { createRecord, updateRecord } from '@/features/music/api/musicApi';
 import { Artwork, BackButton, goBack } from '@/features/music/MusicDetailScreen';
-import { getMusicDetail, type MusicDetailMode } from '@/features/music/musicData';
+import { useMusicDetail, type MusicDetailMode } from '@/features/music/musicData';
 import {
   componentTokens,
   primitiveTokens,
@@ -59,21 +61,30 @@ type RecordFormScreenProps = {
   mode: MusicDetailMode;
   musicId: string;
   // 있으면 수정 모드
-  initialDraft?: RecordDraft;
+  edit?: { recordId: string; draft: RecordDraft };
 };
 
-export default function RecordFormScreen({ mode, musicId, initialDraft }: RecordFormScreenProps) {
+// 작성 요청 중복 방지용 키. 보안용이 아니라 요청 구분용이라 Math.random으로 충분
+function createIdempotencyKey() {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+export default function RecordFormScreen({ mode, musicId, edit }: RecordFormScreenProps) {
   const insets = useSafeAreaInsets();
-  const detail = getMusicDetail(mode, musicId);
+  const { data: detail } = useMusicDetail(mode, musicId);
+  const initialDraft = edit?.draft;
   const isEdit = initialDraft !== undefined;
 
   const [draft, setDraft] = useState(initialDraft ?? EMPTY_DRAFT);
   const [toastMessage, setToastMessage] = useState<string>();
+  const [submitting, setSubmitting] = useState(false);
+  // 같은 내용으로 재시도하면 같은 키, 내용이 바뀌면 새 키 (서버가 같은 키 + 다른 내용을 409로 거부)
+  const idempotencyKey = useRef('');
   const [leaveModalVisible, setLeaveModalVisible] = useState(false);
   const leaveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const blurTarget = useRef<View>(null);
 
-  const isSaving = toastMessage !== undefined;
+  const isSaving = submitting || toastMessage !== undefined;
   const hasChanges = isEdit && !isSameDraft(draft, initialDraft);
   const canSubmit = canSaveDraft(draft) && (!isEdit || hasChanges) && !isSaving;
   const confirmLeave = hasChanges && !isSaving;
@@ -81,7 +92,10 @@ export default function RecordFormScreen({ mode, musicId, initialDraft }: Record
   const topAreaHeight = insets.top + TOP_BAR_HEIGHT;
   const footerHeight = FOOTER_BUTTON_HEIGHT + unit[10] * 2 + insets.bottom;
 
-  const update = (patch: Partial<RecordDraft>) => setDraft((prev) => ({ ...prev, ...patch }));
+  const update = (patch: Partial<RecordDraft>) => {
+    idempotencyKey.current = '';
+    setDraft((prev) => ({ ...prev, ...patch }));
+  };
 
   const handleBack = () => (confirmLeave ? setLeaveModalVisible(true) : goBack());
 
@@ -96,10 +110,27 @@ export default function RecordFormScreen({ mode, musicId, initialDraft }: Record
 
   useEffect(() => () => clearTimeout(leaveTimer.current), []);
 
-  const handleSubmit = () => {
-    // TODO: API 연동 시 저장 / 수정 요청
-    setToastMessage(isEdit ? '기록이 수정되었어요.' : '기록이 저장되었어요.');
-    leaveTimer.current = setTimeout(goBack, TOAST_DURATION);
+  const handleSubmit = async () => {
+    if (isSaving) return;
+    setSubmitting(true);
+
+    try {
+      if (edit) {
+        await updateRecord(edit.recordId, draft);
+      } else {
+        idempotencyKey.current ||= createIdempotencyKey();
+        await createRecord(musicId, draft, idempotencyKey.current);
+      }
+      setToastMessage(isEdit ? '기록이 수정되었어요.' : '기록이 저장되었어요.');
+      leaveTimer.current = setTimeout(goBack, TOAST_DURATION);
+    } catch (cause) {
+      Alert.alert(
+        isEdit ? '기록을 수정하지 못했어요' : '기록을 저장하지 못했어요',
+        cause instanceof Error ? cause.message : undefined,
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -119,11 +150,11 @@ export default function RecordFormScreen({ mode, musicId, initialDraft }: Record
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.header}>
-            <Artwork detail={detail} showLyrics={false} />
+            <Artwork artwork={detail?.artwork} showLyrics={false} />
             <View style={styles.info}>
-              <Text style={styles.title}>{detail.title}</Text>
+              <Text style={styles.title}>{detail?.title}</Text>
               <Text style={styles.artist} numberOfLines={1}>
-                {detail.artist}
+                {detail?.artist}
               </Text>
             </View>
           </View>
@@ -193,7 +224,7 @@ export default function RecordFormScreen({ mode, musicId, initialDraft }: Record
             pressed && styles.submitButtonPressed,
             !canSubmit && styles.submitButtonDisabled,
           ]}
-          onPress={handleSubmit}
+          onPress={() => void handleSubmit()}
           disabled={!canSubmit}
           accessibilityRole="button"
           accessibilityState={{ disabled: !canSubmit }}

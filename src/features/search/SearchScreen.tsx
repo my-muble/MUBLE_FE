@@ -21,6 +21,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Bone } from '@/components/common/Skeleton';
+import { resolveMusicId } from '@/features/music/api/musicApi';
 import { colors, layout, typography } from '@/styles';
 
 import type { SearchItem } from './api/searchApi';
@@ -146,14 +147,22 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
     }
   };
 
-  const handleItemPress = (item: SearchItem) => {
+  // 검색 결과는 MusicBrainz ID라 내부 ID로 바꾼 뒤 상세로 이동 (아티스트는 상세 없음)
+  const handleItemPress = async (item: SearchItem) => {
     if (item.kind === 'artist' || navigationInProgress.current) return;
 
     navigationInProgress.current = true;
-    router.push({
-      pathname: item.kind === 'song' ? '/music/track/[id]' : '/music/album/[id]',
-      params: { id: item.reference.id },
-    });
+
+    try {
+      const id = await resolveMusicId(item.reference);
+      router.push({
+        pathname: item.kind === 'song' ? '/music/track/[id]' : '/music/album/[id]',
+        params: { id },
+      });
+    } catch (error) {
+      navigationInProgress.current = false;
+      Alert.alert('음악 정보를 불러오지 못했어요', getMessage(error));
+    }
   };
 
   const hasResults =
@@ -345,7 +354,7 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
                       style={styles.previewRow}
                       disabled={item.kind === 'artist'}
                       accessibilityRole={item.kind === 'artist' ? undefined : 'button'}
-                      onPress={() => handleItemPress(item)}
+                      onPress={() => void handleItemPress(item)}
                     >
                       <View style={styles.previewArtwork}>
                         {item.artwork ? (
@@ -416,7 +425,7 @@ function SearchScreenContent({ mode, routeQuery }: Props & { routeQuery: string 
               data={resultState.data}
               activeTab={activeTab}
               onTabChange={changeResultTab}
-              onItemPress={handleItemPress}
+              onItemPress={(item) => void handleItemPress(item)}
               onLoadMore={() => void handleLoadMore()}
               hasMore={resultState.hasMore}
               isLoadingMore={isLoadingMore}

@@ -1,11 +1,8 @@
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ImageSourcePropType } from 'react-native';
 
-import {
-  DEMO_PUBLIC_RECORDS,
-  DEMO_RECORDS,
-  type MyRecord,
-  type PublicRecord,
-} from '@/features/record/recordData';
+import { getMusicDetail } from './api/musicApi';
 
 export type MusicDetailMode = 'album' | 'track';
 
@@ -22,8 +19,10 @@ export type OtherMusicRecord = MusicRecord & {
 };
 
 export type Track = {
-  id: string;
-  number: number;
+  key: string;
+  // MusicBrainz Recording MBID. 곡 상세 이동 시 내부 ID로 변환
+  recordingId: string | null;
+  number: string;
   title: string;
   duration: string;
 };
@@ -31,89 +30,85 @@ export type Track = {
 export type MusicDetail = {
   title: string;
   artist: string;
+  // 곡 상세에서만 사용
   albumTitle: string;
   releaseDate: string;
   artwork?: ImageSourcePropType;
+  // 앨범 상세에서만 사용
+  trackCount: number;
   totalDuration: string;
   tracks: Track[];
-  myRecordCount: number;
-  myRecords: MusicRecord[];
-  otherRecordCount: number;
-  otherRecords: OtherMusicRecord[];
 };
 
-// API 연동 전까지 목데이터 사용. 연동 후 false로 변경
-export const USE_DEMO_DATA = true;
-
-export const EMPTY_MUSIC_DETAIL: MusicDetail = {
-  title: '',
-  artist: '',
-  albumTitle: '',
-  releaseDate: '',
-  totalDuration: '',
-  tracks: [],
-  myRecordCount: 0,
-  myRecords: [],
-  otherRecordCount: 0,
-  otherRecords: [],
+export type LoadState<T> = {
+  data: T | null;
+  loading: boolean;
+  error: string | null;
+  // 스켈레톤을 보여주며 다시 요청 (에러 후 재시도)
+  reload: () => void;
+  // 기존 화면을 유지한 채 다시 요청 (다른 화면에서 돌아왔을 때)
+  refresh: () => void;
 };
 
-const INFO = {
-  title: 'I really want to stay at your house',
-  artist: 'Rosa Walton & Hallie Coggins',
-  albumTitle: 'Cyberpunk 2077 : Radio, Vol. 2 (Original Soundtrack)',
-  releaseDate: '2020.12.18.',
-};
+// 화면 진입 시 한 번 요청하고 reload로 다시 요청한다. load는 호출하는 쪽에서 useCallback으로 감쌀 것
+export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>): LoadState<T> {
+  const [data, setData] = useState<T | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
-const ALBUM_TRACKS = {
-  totalDuration: '2시간 30분',
-  tracks: [
-    { id: '1', number: 1, title: 'i love you', duration: '3 : 30' },
-    { id: '2', number: 2, title: 'i love you2', duration: '2 : 20' },
-    { id: '3', number: 3, title: 'i love you', duration: '3 : 30' },
-    { id: '4', number: 4, title: 'i love you', duration: '3 : 30' },
-    { id: '5', number: 5, title: 'i love you', duration: '3 : 30' },
-    { id: '6', number: 6, title: 'i love you', duration: '3 : 30' },
-  ],
-};
+  useEffect(() => {
+    const controller = new AbortController();
 
-// 상세화면 항목과 기록 상세 내용이 같도록 기록 목데이터에서 가져온다
-const toMusicRecord = (record: MyRecord | PublicRecord): MusicRecord => ({
-  id: record.id,
-  rating: record.rating || undefined,
-  comment: record.comment,
-  date: record.createdAt,
-});
-
-const MY_RECORDS = DEMO_RECORDS.map(toMusicRecord);
-
-const OTHER_RECORDS: OtherMusicRecord[] = DEMO_PUBLIC_RECORDS.map((record) => ({
-  ...toMusicRecord(record),
-  nickname: record.nickname,
-  profileImage: record.profileImage,
-}));
-
-// id 1은 내 기록 있음, 그 외는 내 기록 없음
-function getDemoMusicDetail(mode: MusicDetailMode, id: string): MusicDetail {
-  const records =
-    id === '1'
-      ? {
-          myRecordCount: mode === 'album' ? 5 : 3,
-          myRecords: MY_RECORDS,
-          otherRecordCount: 0,
-          otherRecords: [],
+    load(controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) {
+          setData(result);
+          setError(null);
         }
-      : {
-          myRecordCount: 0,
-          myRecords: [],
-          otherRecordCount: mode === 'album' ? 301 : 16,
-          otherRecords: OTHER_RECORDS,
-        };
+      })
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(cause instanceof Error ? cause.message : '음악 정보를 불러오지 못했어요.');
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
 
-  return { ...EMPTY_MUSIC_DETAIL, ...INFO, ...(mode === 'album' ? ALBUM_TRACKS : {}), ...records };
+    return () => controller.abort();
+  }, [load, attempt]);
+
+  const reload = () => {
+    setLoading(true);
+    setError(null);
+    setAttempt((previous) => previous + 1);
+  };
+
+  const refresh = useCallback(() => setAttempt((previous) => previous + 1), []);
+
+  return { data, loading, error, reload, refresh };
 }
 
-// API 연동 시 이 함수만 교체한다 (앨범의 수록곡 tracks, 내 기록, 타인의 기록 포함)
-export function getMusicDetail(mode: MusicDetailMode, id: string): MusicDetail {
-  return USE_DEMO_DATA ? getDemoMusicDetail(mode, id) : EMPTY_MUSIC_DETAIL;
+// 기록 작성 / 수정 / 삭제 후 돌아왔을 때 목록을 다시 받는다 (첫 진입은 useLoad가 이미 요청)
+export function useRefreshOnFocus(refresh: () => void) {
+  const isFirstFocus = useRef(true);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (isFirstFocus.current) {
+        isFirstFocus.current = false;
+        return;
+      }
+      refresh();
+    }, [refresh]),
+  );
+}
+
+export function useMusicDetail(mode: MusicDetailMode, id: string, albumId?: string) {
+  const load = useCallback(
+    (signal: AbortSignal) => getMusicDetail(mode, id, albumId, signal),
+    [mode, id, albumId],
+  );
+  return useLoad(load);
 }

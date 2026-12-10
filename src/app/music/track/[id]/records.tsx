@@ -6,7 +6,5 @@ import RecordListScreen from '@/features/record/RecordListScreen';
 export default function Screen() {
   const { id, type } = useLocalSearchParams<{ id: string; type?: string }>();
 
-  return (
-    <RecordListScreen mode="track" musicId={id} type={type === 'others' ? 'others' : 'mine'} />
-  );
+  return <RecordListScreen musicId={id} type={type === 'others' ? 'others' : 'mine'} />;
 }

@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { primitiveTokens, semanticTokens, typography } from '@/styles';
 
-import type { ArchiveTrack } from './archiveRecords';
+import type { ArchiveTrackSummary } from './api/archiveDetailsApi';
 
 const { unit } = primitiveTokens;
 
@@ -12,22 +12,27 @@ export default function ArchiveTrackRow({
   count,
   onPress,
 }: {
-  track: ArchiveTrack;
-  count: number;
-  onPress: () => void;
+  track: ArchiveTrackSummary;
+  count?: number;
+  onPress?: () => void;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${track.number}. ${track.title}, ${count} 기록`}
+      accessibilityLabel={`${track.trackNumber === null ? '' : `${track.trackNumber}. `}${track.title}${count === undefined ? '' : `, ${count} 기록`}`}
+      disabled={!onPress}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, (count > 0 || pressed) && styles.highlight]}
+      style={({ pressed }) => [
+        styles.row,
+        ((count !== undefined && count > 0) || pressed) && styles.highlight,
+      ]}
     >
       <View style={styles.content}>
         <Text style={styles.title} numberOfLines={1}>
-          {track.number}. {track.title}
+          {track.trackNumber === null ? '' : `${track.trackNumber}. `}
+          {track.title}
         </Text>
-        {count > 0 && (
+        {count !== undefined && count > 0 && (
           <View style={styles.badge}>
             <Text style={styles.count}>{count}</Text>
           </View>
