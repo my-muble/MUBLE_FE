@@ -88,6 +88,8 @@ export default function RecordFormScreen({ mode, musicId, edit }: RecordFormScre
   const hasChanges = isEdit && !isSameDraft(draft, initialDraft);
   const canSubmit = canSaveDraft(draft) && (!isEdit || hasChanges) && !isSaving;
   const confirmLeave = hasChanges && !isSaving;
+  // 저장이 끝나면 화면이 스스로 닫히므로, 그 전에 나가면 뒤로가기가 두 번 일어난다
+  const blockLeave = confirmLeave || isSaving;
 
   const topAreaHeight = insets.top + TOP_BAR_HEIGHT;
   const footerHeight = FOOTER_BUTTON_HEIGHT + unit[10] * 2 + insets.bottom;
@@ -97,16 +99,20 @@ export default function RecordFormScreen({ mode, musicId, edit }: RecordFormScre
     setDraft((prev) => ({ ...prev, ...patch }));
   };
 
-  const handleBack = () => (confirmLeave ? setLeaveModalVisible(true) : goBack());
+  const handleBack = () => {
+    if (isSaving) return;
+    if (confirmLeave) setLeaveModalVisible(true);
+    else goBack();
+  };
 
   useEffect(() => {
-    if (!confirmLeave) return;
+    if (!blockLeave) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      setLeaveModalVisible(true);
+      if (confirmLeave) setLeaveModalVisible(true);
       return true;
     });
     return () => subscription.remove();
-  }, [confirmLeave]);
+  }, [blockLeave, confirmLeave]);
 
   useEffect(() => () => clearTimeout(leaveTimer.current), []);
 
@@ -136,8 +142,8 @@ export default function RecordFormScreen({ mode, musicId, edit }: RecordFormScre
   return (
     <KeyboardAvoidingView style={styles.screen} behavior="padding">
       <StatusBar style="dark" />
-      {/* 수정 중에는 iOS 스와이프 뒤로가기를 막고 나가기 확인 모달로 유도 */}
-      <Stack.Screen options={{ gestureEnabled: !confirmLeave }} />
+      {/* 수정 중에는 iOS 스와이프 뒤로가기를 막고 나가기 확인 모달로 유도. 저장 중에는 나갈 수 없음 */}
+      <Stack.Screen options={{ gestureEnabled: !blockLeave }} />
 
       <BlurTargetView ref={blurTarget} style={styles.screen}>
         <ScrollView
