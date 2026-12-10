@@ -5,7 +5,17 @@ import { componentTokens, primitiveTokens, semanticTokens, typography } from '@/
 
 const { unit } = primitiveTokens;
 
-export default function ArchiveRecordEmptyState({ target }: { target: 'album' | 'track' }) {
+export default function ArchiveRecordEmptyState({
+  target,
+  onRecordPress,
+  recordPending = false,
+  recordError,
+}: {
+  target: 'album' | 'track';
+  onRecordPress?: () => void;
+  recordPending?: boolean;
+  recordError?: string;
+}) {
   return (
     <View style={styles.container}>
       <View style={styles.iconBackground}>
@@ -19,9 +29,20 @@ export default function ArchiveRecordEmptyState({ target }: { target: 'album' | 
             : '이 앨범을 들으며 느낀 순간을 기록해보세요.'}
         </Text>
       </View>
-      <Pressable accessibilityRole="button" disabled style={styles.button}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !onRecordPress || recordPending, busy: recordPending }}
+        disabled={!onRecordPress || recordPending}
+        onPress={onRecordPress}
+        style={styles.button}
+      >
         <Text style={styles.buttonLabel}>기록하러 가기</Text>
       </Pressable>
+      {recordError && (
+        <Text accessibilityLiveRegion="polite" style={styles.description}>
+          {recordError}
+        </Text>
+      )}
     </View>
   );
 }

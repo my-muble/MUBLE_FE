@@ -6,28 +6,30 @@ import { primitiveTokens, semanticTokens, typography } from '@/styles';
 import ArchiveRecordEmptyState from './ArchiveRecordEmptyState';
 import ArchiveRecordLayout from './ArchiveRecordLayout';
 import ArchiveRecordTimeline from './ArchiveRecordTimeline';
-import { groupArchiveRecords, type ArchiveRecordAlbum, type ArchiveTrack } from './archiveRecords';
-import { getArchiveTrackRecords } from './archiveRecordsMock';
+import type { ArchiveTrackDetailData } from './api/archiveDetailsApi';
 
 const { unit } = primitiveTokens;
 
 export default function ArchiveTrackDetailScreen({
-  album,
-  track,
+  detail,
   onBack,
+  onRecordPress,
+  recordPending,
+  recordError,
 }: {
-  album: ArchiveRecordAlbum;
-  track: ArchiveTrack;
+  detail: ArchiveTrackDetailData;
   onBack: () => void;
+  onRecordPress?: () => void;
+  recordPending?: boolean;
+  recordError?: string;
 }) {
-  const records = getArchiveTrackRecords(track.id);
-  const groups = groupArchiveRecords(records);
+  const { album, title, recordCount, groups } = detail;
   const [yearOffsets, setYearOffsets] = useState<Record<string, number>>({});
   return (
     <ArchiveRecordLayout
       album={album}
-      title={`${track.number}. ${track.title} (수록곡)`}
-      count={records.length}
+      title={`${detail.trackNumber === null ? '' : `${detail.trackNumber}. `}${title} (수록곡)`}
+      count={recordCount}
       onBack={onBack}
       yearHeaders={groups
         .filter(({ year }) => yearOffsets[year] !== undefined)
@@ -53,7 +55,12 @@ export default function ArchiveTrackDetailScreen({
         ])
       ) : (
         <View style={styles.emptySheet}>
-          <ArchiveRecordEmptyState target="track" />
+          <ArchiveRecordEmptyState
+            target="track"
+            onRecordPress={onRecordPress}
+            recordPending={recordPending}
+            recordError={recordError}
+          />
         </View>
       )}
     </ArchiveRecordLayout>

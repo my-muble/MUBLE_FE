@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { componentTokens, layout, primitiveTokens, typography } from '@/styles';
 
 import ArchiveDateAlbumRow from './ArchiveDateAlbumRow';
-import type { ArchiveDateDetail } from './archiveDateDetailMock';
+import type { ArchiveDateDetail } from './archiveTimeline';
 
 type ArchiveDateDetailScreenProps = {
   detail: ArchiveDateDetail;
@@ -31,7 +31,6 @@ export default function ArchiveDateDetailScreen({
   const [scrolled, setScrolled] = useState(false);
   const headerHeight = insets.top + toolbarHeight;
   const dateLabel = detail.date.split('-').map(Number).join('.');
-  const recordCount = detail.albums.reduce((total, album) => total + album.recordCount, 0);
 
   return (
     <View style={styles.screen}>
@@ -55,12 +54,12 @@ export default function ArchiveDateDetailScreen({
               {dateLabel}.
             </Text>
             <View style={styles.counts}>
-              <Text style={styles.count}>{recordCount} 기록</Text>
+              <Text style={styles.count}>{detail.recordCount} 기록</Text>
               <Image
                 source={require('@/assets/archive/date-separator.svg')}
                 style={styles.separator}
               />
-              <Text style={styles.count}>{detail.albums.length} 앨범</Text>
+              <Text style={styles.count}>{detail.albumCount} 앨범</Text>
             </View>
           </View>
           <View style={styles.albums}>

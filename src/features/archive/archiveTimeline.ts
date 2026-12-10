@@ -8,12 +8,30 @@ export type ArchiveAlbum = {
 export type ArchiveDay = {
   date: string;
   recordCount: number;
+  albumCount: number;
   albums: readonly ArchiveAlbum[];
 };
 
 export type ArchiveTimelineData = {
   days: readonly ArchiveDay[];
-  latestYear: number;
+  year: number;
+  hasAnyRecords: boolean;
+};
+
+export type ArchiveDateDetailAlbum = ArchiveAlbum & {
+  title: string;
+  artist: string;
+  recordCount: number;
+  rating: number | null;
+  preview: string | null;
+  showVinyl?: boolean;
+};
+
+export type ArchiveDateDetail = {
+  date: string;
+  recordCount: number;
+  albumCount: number;
+  albums: ArchiveDateDetailAlbum[];
 };
 
 type ArchiveMonth = {
@@ -22,19 +40,11 @@ type ArchiveMonth = {
   data: ArchiveDay[];
 };
 
-export function getArchiveYears(days: readonly ArchiveDay[], latestYear: number) {
-  if (!days.length) return [];
-
-  let firstYear = latestYear;
-  let lastYear = latestYear;
-
-  for (const { date } of days) {
-    const year = Number(date.slice(0, 4));
-    firstYear = Math.min(firstYear, year);
-    lastYear = Math.max(lastYear, year);
-  }
-
-  return Array.from({ length: lastYear - firstYear + 1 }, (_, index) => lastYear - index);
+export function getArchiveYears(currentYear: number) {
+  return Array.from(
+    { length: Math.max(0, currentYear - 2026 + 1) },
+    (_, index) => currentYear - index,
+  );
 }
 
 export function getArchiveMonths(days: readonly ArchiveDay[], year: number) {

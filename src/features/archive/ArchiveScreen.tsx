@@ -7,17 +7,20 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { componentTokens, layout, primitiveTokens, typography } from '@/styles';
 
+import { getArchiveTimeline } from './api/archiveTimelineApi';
 import ArchiveAlbumList from './ArchiveAlbumList';
-import type { ArchiveAlbumListItem } from './archiveAlbumListData';
+import ArchiveAlbumsStatus from './ArchiveAlbumsStatus';
 import ArchiveDateCard from './ArchiveDateCard';
 import ArchiveEmptyState from './ArchiveEmptyState';
-import { getArchiveMonths, getArchiveYears, type ArchiveTimelineData } from './archiveTimeline';
+import ArchiveRefreshBoundary from './ArchiveRefreshBoundary';
+import { getArchiveMonths, getArchiveYears } from './archiveTimeline';
 import ArchiveYearSelect from './ArchiveYearSelect';
+import useArchiveAlbums from './useArchiveAlbums';
+import useArchiveFocusedRequest from './useArchiveFocusedRequest';
 
-type ArchiveScreenProps = ArchiveTimelineData & {
+type ArchiveScreenProps = {
   onDatePress?: (date: string) => void;
   onRecordPress?: () => void;
-  albumItems?: readonly ArchiveAlbumListItem[];
   onAlbumPress?: (id: string) => void;
 };
 
@@ -31,6 +34,10 @@ type ArchiveTab = (typeof tabs)[number]['id'];
 const { unit } = primitiveTokens;
 const { segmentedControl, topBar, sectionHeader } = componentTokens;
 
+function getCurrentYear() {
+  return new Date(Date.now() + 9 * 60 * 60 * 1000).getUTCFullYear();
+}
+
 function DateSeparator() {
   return (
     <View style={styles.dateSeparator}>
@@ -40,20 +47,41 @@ function DateSeparator() {
 }
 
 export default function ArchiveScreen({
-  days,
-  latestYear,
   onDatePress,
   onRecordPress,
-  albumItems = [],
   onAlbumPress,
 }: ArchiveScreenProps) {
   const [tab, setTab] = useState<ArchiveTab>('timeline');
+  const albums = useArchiveAlbums(tab === 'album');
   const [year, setYear] = useState<number>();
   const [yearMenuOpen, setYearMenuOpen] = useState(false);
   const [cardWidth, setCardWidth] = useState(0);
-  const years = useMemo(() => getArchiveYears(days, latestYear), [days, latestYear]);
-  const selectedYear = year !== undefined && years.includes(year) ? year : (years[0] ?? latestYear);
-  const months = useMemo(() => getArchiveMonths(days, selectedYear), [days, selectedYear]);
+  const [currentYear, setCurrentYear] = useState(getCurrentYear);
+  const years = useMemo(() => getArchiveYears(currentYear), [currentYear]);
+  const selectedYear = year ?? currentYear;
+  const loadTimeline = useCallback(
+    (signal: AbortSignal) => getArchiveTimeline(selectedYear, signal),
+    [selectedYear],
+  );
+  const timeline = useArchiveFocusedRequest(
+    tab === 'timeline' ? `timeline:${selectedYear}` : undefined,
+    loadTimeline,
+  );
+  const months = useMemo(
+    () =>
+      timeline.state.status === 'success'
+        ? getArchiveMonths(timeline.state.data.days, timeline.state.data.year)
+        : [],
+    [timeline.state],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      setCurrentYear(getCurrentYear());
+      const timer = setInterval(() => setCurrentYear(getCurrentYear()), 60_000);
+      return () => clearInterval(timer);
+    }, []),
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -105,9 +133,23 @@ export default function ArchiveScreen({
         </View>
       </View>
 
-      {tab === 'album' && albumItems.length > 0 ? (
-        <ArchiveAlbumList albums={albumItems} onAlbumPress={onAlbumPress} />
-      ) : days.length === 0 || tab === 'album' ? (
+      {tab === 'album' ? (
+        albums.state.status === 'loading' ? (
+          <ArchiveAlbumsStatus />
+        ) : albums.state.status === 'error' ? (
+          <ArchiveAlbumsStatus message={albums.state.message} onRetry={albums.reload} />
+        ) : albums.state.data.albumCount === 0 ? (
+          <ArchiveEmptyState onRecordPress={onRecordPress} />
+        ) : (
+          <ArchiveAlbumList
+            albums={albums.state.data.albums}
+            albumCount={albums.state.data.albumCount}
+            sort={albums.sort}
+            onSortChange={albums.selectSort}
+            onAlbumPress={onAlbumPress}
+          />
+        )
+      ) : timeline.state.status === 'success' && !timeline.state.data.hasAnyRecords ? (
         <ArchiveEmptyState onRecordPress={onRecordPress} />
       ) : (
         tab === 'timeline' && (
@@ -123,7 +165,11 @@ export default function ArchiveScreen({
               )}
             </View>
 
-            {months.length === 0 ? (
+            {timeline.state.status === 'loading' ? (
+              <ArchiveAlbumsStatus loadingMessage="기록을 불러오고 있어요." />
+            ) : timeline.state.status === 'error' ? (
+              <ArchiveAlbumsStatus message={timeline.state.message} onRetry={timeline.retry} />
+            ) : months.length === 0 ? (
               <ArchiveEmptyState year={selectedYear} onRecordPress={onRecordPress} />
             ) : (
               cardWidth > 0 && (
@@ -166,6 +212,10 @@ export default function ArchiveScreen({
           </View>
         )
       )}
+      <ArchiveRefreshBoundary
+        message={tab === 'album' ? albums.refreshError : timeline.refreshError}
+        onRetry={tab === 'album' ? albums.reload : timeline.retry}
+      />
     </SafeAreaView>
   );
 }
