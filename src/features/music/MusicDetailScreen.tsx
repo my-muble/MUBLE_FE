@@ -34,6 +34,7 @@ import {
   type OtherMusicRecord,
   type Track,
 } from './musicData';
+import { useVinylLabelColors } from './vinylLabelColors';
 
 const { unit } = primitiveTokens;
 const { color } = semanticTokens;
@@ -53,8 +54,6 @@ const COVER_SIZE = 175.3;
 const VINYL_WIDTH = 174.73;
 const VINYL_LABEL_SIZE = 64.14;
 const VINYL_HOLE_SIZE = 8.48;
-// 시안의 AlbumArtwork 라벨 그라데이션 (앨범 커버 색상 기반 아님)
-const VINYL_LABEL_COLORS = ['#E1DB00', '#7B7800'] as const;
 
 const AVATAR_SIZE = unit[20];
 
@@ -86,11 +85,13 @@ export function Artwork({
   artwork: MusicDetail['artwork'];
   showLyrics: boolean;
 }) {
+  const labelColors = useVinylLabelColors(artwork);
+
   return (
     <View style={styles.artwork}>
       <Image source={require('@/assets/images/vinyl.png')} style={styles.vinyl} />
 
-      <LinearGradient colors={VINYL_LABEL_COLORS} style={styles.vinylLabel}>
+      <LinearGradient colors={labelColors} style={styles.vinylLabel}>
         <View style={styles.vinylHole} />
       </LinearGradient>
 
