@@ -7,15 +7,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { componentTokens, layout, primitiveTokens, typography } from '@/styles';
 
+import { getArchiveTimeline } from './api/archiveTimelineApi';
 import ArchiveAlbumList from './ArchiveAlbumList';
 import ArchiveAlbumsStatus from './ArchiveAlbumsStatus';
 import ArchiveDateCard from './ArchiveDateCard';
 import ArchiveEmptyState from './ArchiveEmptyState';
-import { getArchiveMonths, getArchiveYears, type ArchiveTimelineData } from './archiveTimeline';
+import { getArchiveMonths, getArchiveYears } from './archiveTimeline';
 import ArchiveYearSelect from './ArchiveYearSelect';
 import useArchiveAlbums from './useArchiveAlbums';
+import useArchiveFocusedRequest from './useArchiveFocusedRequest';
 
-type ArchiveScreenProps = ArchiveTimelineData & {
+type ArchiveScreenProps = {
   onDatePress?: (date: string) => void;
   onRecordPress?: () => void;
   onAlbumPress?: (id: string) => void;
@@ -31,6 +33,10 @@ type ArchiveTab = (typeof tabs)[number]['id'];
 const { unit } = primitiveTokens;
 const { segmentedControl, topBar, sectionHeader } = componentTokens;
 
+function getCurrentYear() {
+  return new Date(Date.now() + 9 * 60 * 60 * 1000).getUTCFullYear();
+}
+
 function DateSeparator() {
   return (
     <View style={styles.dateSeparator}>
@@ -40,8 +46,6 @@ function DateSeparator() {
 }
 
 export default function ArchiveScreen({
-  days,
-  latestYear,
   onDatePress,
   onRecordPress,
   onAlbumPress,
@@ -51,9 +55,32 @@ export default function ArchiveScreen({
   const [year, setYear] = useState<number>();
   const [yearMenuOpen, setYearMenuOpen] = useState(false);
   const [cardWidth, setCardWidth] = useState(0);
-  const years = useMemo(() => getArchiveYears(days, latestYear), [days, latestYear]);
-  const selectedYear = year !== undefined && years.includes(year) ? year : (years[0] ?? latestYear);
-  const months = useMemo(() => getArchiveMonths(days, selectedYear), [days, selectedYear]);
+  const [currentYear, setCurrentYear] = useState(getCurrentYear);
+  const years = useMemo(() => getArchiveYears(currentYear), [currentYear]);
+  const selectedYear = year ?? currentYear;
+  const loadTimeline = useCallback(
+    (signal: AbortSignal) => getArchiveTimeline(selectedYear, signal),
+    [selectedYear],
+  );
+  const timeline = useArchiveFocusedRequest(
+    tab === 'timeline' ? `timeline:${selectedYear}` : undefined,
+    loadTimeline,
+  );
+  const months = useMemo(
+    () =>
+      timeline.state.status === 'success'
+        ? getArchiveMonths(timeline.state.data.days, timeline.state.data.year)
+        : [],
+    [timeline.state],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      setCurrentYear(getCurrentYear());
+      const timer = setInterval(() => setCurrentYear(getCurrentYear()), 60_000);
+      return () => clearInterval(timer);
+    }, []),
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -122,7 +149,7 @@ export default function ArchiveScreen({
             onAlbumPress={onAlbumPress}
           />
         )
-      ) : days.length === 0 ? (
+      ) : timeline.state.status === 'success' && !timeline.state.data.hasAnyRecords ? (
         <ArchiveEmptyState onRecordPress={onRecordPress} />
       ) : (
         tab === 'timeline' && (
@@ -138,7 +165,11 @@ export default function ArchiveScreen({
               )}
             </View>
 
-            {months.length === 0 ? (
+            {timeline.state.status === 'loading' ? (
+              <ArchiveAlbumsStatus loadingMessage="기록을 불러오고 있어요." />
+            ) : timeline.state.status === 'error' ? (
+              <ArchiveAlbumsStatus message={timeline.state.message} onRetry={timeline.retry} />
+            ) : months.length === 0 ? (
               <ArchiveEmptyState year={selectedYear} onRecordPress={onRecordPress} />
             ) : (
               cardWidth > 0 && (

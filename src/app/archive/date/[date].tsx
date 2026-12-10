@@ -1,28 +1,41 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { useCallback } from 'react';
 
+import { getArchiveDateDetail, isArchiveDate } from '@/features/archive/api/archiveTimelineApi';
 import ArchiveDateDetailScreen from '@/features/archive/ArchiveDateDetailScreen';
-import { getArchiveDateDetailMock } from '@/features/archive/archiveDateDetailMock';
+import ArchiveDetailStatus from '@/features/archive/ArchiveDetailStatus';
+import useArchiveFocusedRequest from '@/features/archive/useArchiveFocusedRequest';
 
 export default function ArchiveDateDetailRoute() {
   const { date } = useLocalSearchParams<{ date: string }>();
-  const detail = typeof date === 'string' ? getArchiveDateDetailMock(date) : undefined;
+  const validDate = isArchiveDate(date) ? date : undefined;
+  const load = useCallback(
+    (signal: AbortSignal) => getArchiveDateDetail(validDate!, signal),
+    [validDate],
+  );
+  const { state, retry } = useArchiveFocusedRequest(validDate, load);
+  const onBack = () => (router.canGoBack() ? router.back() : router.replace('/archive'));
 
-  if (!detail || detail.albums.length === 0) {
+  if (!validDate || (state.status === 'success' && state.data.recordCount === 0)) {
     return <Redirect href="/archive" />;
+  }
+
+  if (state.status !== 'success') {
+    return (
+      <ArchiveDetailStatus
+        message={state.status === 'error' ? state.message : undefined}
+        onRetry={retry}
+        onBack={onBack}
+      />
+    );
   }
 
   return (
     <ArchiveDateDetailScreen
       key={date}
-      detail={detail}
+      detail={state.data}
       onAlbumPress={(id) => router.push({ pathname: '/archive/album/[id]', params: { id } })}
-      onBack={() => {
-        if (router.canGoBack()) {
-          router.back();
-        } else {
-          router.replace('/archive');
-        }
-      }}
+      onBack={onBack}
     />
   );
 }

@@ -23,8 +23,9 @@ export default function ArchiveDateCard({ day, width, onPress }: ArchiveDateCard
   const [, month, date] = day.date.split('-');
   const dateLabel = `${Number(month)}.${Number(date)}.`;
   const covers = day.albums.slice(0, maxCovers);
-  const remaining = day.albums.length - covers.length;
+  const remaining = Math.max(0, day.albumCount - covers.length);
   const hasOverflow = remaining > 0;
+  const highlighted = hasOverflow || day.recordCount >= 10;
   const coverSize = Math.min(
     100,
     (width - overlayWidth - unit[12] - unit[8] - unit[24]) / (1 + (maxCovers - 1) * coverStep),
@@ -33,12 +34,12 @@ export default function ArchiveDateCard({ day, width, onPress }: ArchiveDateCard
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${Number(month)}월 ${Number(date)}일, 기록 ${day.recordCount}개, 앨범 ${day.albums.length}개`}
+      accessibilityLabel={`${Number(month)}월 ${Number(date)}일, 기록 ${day.recordCount}개, 앨범 ${day.albumCount}개`}
       disabled={!onPress}
       onPress={() => onPress?.(day.date)}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
-      {hasOverflow && (
+      {highlighted && (
         <View style={styles.vinylPreview}>
           <View style={styles.vinylCrop}>
             <Image source={vinyl} contentFit="fill" style={styles.vinyl} />
@@ -57,7 +58,7 @@ export default function ArchiveDateCard({ day, width, onPress }: ArchiveDateCard
         <View style={styles.metadata}>
           <Text style={styles.count}>{day.recordCount} 기록</Text>
           <Image source={require('@/assets/archive/separator.svg')} style={styles.separator} />
-          <Text style={styles.count}>{day.albums.length} 앨범</Text>
+          <Text style={styles.count}>{day.albumCount} 앨범</Text>
         </View>
       </View>
 
@@ -91,10 +92,10 @@ export default function ArchiveDateCard({ day, width, onPress }: ArchiveDateCard
         )}
       </View>
 
-      <View style={[styles.chevron, hasOverflow && styles.chevronInverse]}>
+      <View style={[styles.chevron, highlighted && styles.chevronInverse]}>
         <Image
           source={
-            hasOverflow
+            highlighted
               ? require('@/assets/archive/chevron-right-inverse.svg')
               : require('@/assets/archive/chevron-right.svg')
           }
