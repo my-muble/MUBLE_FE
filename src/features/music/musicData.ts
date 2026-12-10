@@ -87,7 +87,8 @@ export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>): LoadState
 
   const refresh = useCallback(() => setAttempt((previous) => previous + 1), []);
 
-  return { data, loading, error, reload, refresh };
+  // refresh에 실패해도 이미 받은 화면은 유지한다
+  return { data, loading, error: data === null ? error : null, reload, refresh };
 }
 
 // 기록 작성 / 수정 / 삭제 후 돌아왔을 때 목록을 다시 받는다 (첫 진입은 useLoad가 이미 요청)
