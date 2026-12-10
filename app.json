@@ -51,6 +51,19 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "4a7ecbed-570a-497f-9521-fd45ac55d4db"
+      }
+    },
+    "owner": "muble",
+    "updates": {
+      "url": "https://u.expo.dev/4a7ecbed-570a-497f-9521-fd45ac55d4db"
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
     }
   }
 }
