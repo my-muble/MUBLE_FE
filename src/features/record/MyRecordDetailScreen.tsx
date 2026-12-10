@@ -215,7 +215,9 @@ export default function MyRecordDetailScreen({ id }: { id: string }) {
         message="삭제한 기록은 복구할 수 없습니다."
         confirmLabel="삭제"
         destructive
-        onCancel={() => setDeleteModalVisible(false)}
+        onCancel={() => {
+          if (!deleting) setDeleteModalVisible(false);
+        }}
         onConfirm={() => void confirmDelete()}
       />
     </View>

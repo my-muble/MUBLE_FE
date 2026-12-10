@@ -23,9 +23,10 @@ import {
   withOpacity,
 } from '@/styles';
 
-import { getMusicDetail, getMusicRecords, resolveMusicId } from './api/musicApi';
+import { getMusicRecords, resolveMusicId } from './api/musicApi';
 import {
   useLoad,
+  useMusicDetail,
   useRefreshOnFocus,
   type MusicDetail,
   type MusicDetailMode,
@@ -409,19 +410,25 @@ function MusicDetailSkeleton({
 export default function MusicDetailScreen({ mode }: { mode: MusicDetailMode }) {
   const insets = useSafeAreaInsets();
   const { id, albumId } = useLocalSearchParams<{ id: string; albumId?: string }>();
-  const load = useCallback(
+  const loadRecords = useCallback(
     async (signal: AbortSignal) => {
-      const [detail, mine, others] = await Promise.all([
-        getMusicDetail(mode, id, albumId, signal),
+      const [mine, others] = await Promise.all([
         getMusicRecords(id, 'mine', { limit: MY_RECORD_PREVIEW_LIMIT }, signal),
         getMusicRecords(id, 'others', { limit: OTHER_RECORD_PREVIEW_LIMIT }, signal),
       ]);
-      return { detail, mine, others };
+      return { mine, others };
     },
-    [mode, id, albumId],
+    [id],
   );
-  const { data, loading, error, reload, refresh } = useLoad(load);
-  useRefreshOnFocus(refresh);
+  const music = useMusicDetail(mode, id, albumId);
+  const records = useLoad(loadRecords);
+  // 돌아왔을 때 바뀌는 건 기록뿐이라 느린 음악 정보는 다시 받지 않는다
+  useRefreshOnFocus(records.refresh);
+
+  const reload = () => {
+    if (!music.data) music.reload();
+    if (!records.data) records.reload();
+  };
   const topAreaHeight = insets.top + TOP_BAR_HEIGHT;
 
   const openRecordList = (type: 'mine' | 'others') =>
@@ -441,24 +448,29 @@ export default function MusicDetailScreen({ mode }: { mode: MusicDetailMode }) {
         }}
         showsVerticalScrollIndicator={false}
       >
-        {loading ? (
+        {music.loading || records.loading ? (
           <MusicDetailSkeleton mode={mode} musicId={id} onViewAll={openRecordList} />
-        ) : error || !data ? (
-          <LoadError message={error ?? '음악 정보를 불러오지 못했어요.'} onRetry={reload} />
+        ) : !music.data || !records.data ? (
+          <LoadError
+            message={music.error ?? records.error ?? '음악 정보를 불러오지 못했어요.'}
+            onRetry={reload}
+          />
         ) : (
           <>
-            <MusicHeader detail={data.detail} mode={mode} musicId={id} />
+            <MusicHeader detail={music.data} mode={mode} musicId={id} />
 
-            {data.detail.tracks.length > 0 && <TrackSection detail={data.detail} albumId={id} />}
+            {music.data.tracks.length > 0 && <TrackSection detail={music.data} albumId={id} />}
 
             <View style={styles.area} />
             <RecordSectionHeader
               title="나의 기록"
-              count={data.mine.total}
+              count={records.data.mine.total}
               onViewAll={() => openRecordList('mine')}
             />
-            {data.mine.records.length > 0 ? (
-              data.mine.records.map((record) => <MyRecordItem key={record.id} record={record} />)
+            {records.data.mine.records.length > 0 ? (
+              records.data.mine.records.map((record) => (
+                <MyRecordItem key={record.id} record={record} />
+              ))
             ) : (
               <EmptyRecords />
             )}
@@ -466,11 +478,11 @@ export default function MusicDetailScreen({ mode }: { mode: MusicDetailMode }) {
             <View style={styles.area} />
             <RecordSectionHeader
               title="타인의 기록"
-              count={data.others.total}
+              count={records.data.others.total}
               onViewAll={() => openRecordList('others')}
             />
-            {data.others.records.length > 0 ? (
-              data.others.records.map((record, index) => (
+            {records.data.others.records.length > 0 ? (
+              records.data.others.records.map((record, index) => (
                 <View key={record.id}>
                   {index > 0 && <View style={styles.divider} />}
                   <OtherRecordItem record={record} />
