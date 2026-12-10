@@ -5,6 +5,7 @@ import { getArchiveTrackDetail } from '@/features/archive/api/archiveDetailsApi'
 import ArchiveDetailStatus from '@/features/archive/ArchiveDetailStatus';
 import ArchiveTrackDetailScreen from '@/features/archive/ArchiveTrackDetailScreen';
 import useArchiveDetail from '@/features/archive/useArchiveDetail';
+import useArchiveTrackRecordAction from '@/features/archive/useArchiveTrackRecordAction';
 
 export default function ArchiveTrackRoute() {
   const { id, albumKey: albumParam } = useLocalSearchParams<{ id: string; albumKey: string }>();
@@ -16,6 +17,9 @@ export default function ArchiveTrackRoute() {
     [albumKey, trackKey],
   );
   const { state, retry } = useArchiveDetail(requestKey, load);
+  const recordAction = useArchiveTrackRecordAction(
+    state.status === 'success' ? state.data : undefined,
+  );
   const onBack = () =>
     router.canGoBack()
       ? router.back()
@@ -31,5 +35,7 @@ export default function ArchiveTrackRoute() {
       />
     );
   }
-  return <ArchiveTrackDetailScreen key={id} detail={state.data} onBack={onBack} />;
+  return (
+    <ArchiveTrackDetailScreen key={id} detail={state.data} onBack={onBack} {...recordAction} />
+  );
 }

@@ -13,9 +13,15 @@ const { unit } = primitiveTokens;
 export default function ArchiveTrackDetailScreen({
   detail,
   onBack,
+  onRecordPress,
+  recordPending,
+  recordError,
 }: {
   detail: ArchiveTrackDetailData;
   onBack: () => void;
+  onRecordPress?: () => void;
+  recordPending?: boolean;
+  recordError?: string;
 }) {
   const { album, title, recordCount, groups } = detail;
   const [yearOffsets, setYearOffsets] = useState<Record<string, number>>({});
@@ -49,7 +55,12 @@ export default function ArchiveTrackDetailScreen({
         ])
       ) : (
         <View style={styles.emptySheet}>
-          <ArchiveRecordEmptyState target="track" />
+          <ArchiveRecordEmptyState
+            target="track"
+            onRecordPress={onRecordPress}
+            recordPending={recordPending}
+            recordError={recordError}
+          />
         </View>
       )}
     </ArchiveRecordLayout>

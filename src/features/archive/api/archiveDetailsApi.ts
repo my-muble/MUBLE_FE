@@ -4,6 +4,8 @@ import { requestArchiveData } from './archiveRequest';
 export type ArchiveTrackSummary = {
   title: string;
   trackKey?: string;
+  trackId: number | null;
+  recordingId: string | null;
   trackNumber: string | null;
   discNumber: number | null;
   recordCount: number;
@@ -21,6 +23,8 @@ export type ArchiveAlbumDetailData = {
 export type ArchiveTrackDetailData = {
   album: ArchiveRecordAlbum;
   title: string;
+  trackId: number | null;
+  recordingId: string | null;
   trackNumber: string | null;
   recordCount: number;
   groups: { year: string; data: ArchiveRecord[] }[];
@@ -158,6 +162,8 @@ function trackSummary(value: unknown): ArchiveTrackSummary {
   return {
     title: text(raw.title, '곡 정보 없음'),
     trackKey: trackId === null ? (recordingId ?? undefined) : String(trackId),
+    trackId,
+    recordingId,
     trackNumber: raw.trackNumber,
     discNumber,
     recordCount: count(raw.recordCount),
@@ -297,10 +303,14 @@ export async function getArchiveTrackDetail(
   if (detail.albumKey !== parentAlbum.album.id) {
     throw new Error('곡의 앨범 식별자가 일치하지 않습니다.');
   }
-  const selectedTrack = parentAlbum.tracks.find((track) => track.trackKey === trackKey);
+  const selectedTrack = parentAlbum.tracks.find(
+    (track) => track.trackKey === trackKey || track.recordingId === trackKey,
+  );
   return {
     album: parentAlbum.album,
     title: detail.title,
+    trackId: selectedTrack?.trackId ?? null,
+    recordingId: selectedTrack?.recordingId ?? null,
     trackNumber: selectedTrack?.trackNumber ?? null,
     recordCount: detail.recordCount,
     groups: detail.groups,
