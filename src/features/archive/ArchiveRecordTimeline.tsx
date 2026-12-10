@@ -20,14 +20,16 @@ function ArchiveRecordItem({ record, shortDate }: { record: ArchiveRecord; short
           style={styles.line}
           onLayout={({ nativeEvent }) => setLineHeight(nativeEvent.layout.height)}
         >
-          {Array.from({ length: Math.ceil(lineHeight / 70) }, (_, index) => (
-            <View key={index} style={styles.lineSegment}>
-              <Image
-                source={require('@/assets/archive/record-line.svg')}
-                style={styles.lineImage}
-              />
-            </View>
-          ))}
+          <View style={styles.lineSegments}>
+            {Array.from({ length: Math.ceil(lineHeight / 70) }, (_, index) => (
+              <View key={index} style={styles.lineSegment}>
+                <Image
+                  source={require('@/assets/archive/record-line.svg')}
+                  style={styles.lineImage}
+                />
+              </View>
+            ))}
+          </View>
         </View>
       </View>
       <View style={styles.content}>
@@ -75,7 +77,8 @@ const styles = StyleSheet.create({
   },
   rail: { width: 7, alignItems: 'center', gap: unit[4] },
   marker: { width: 7, height: 7 },
-  line: { flex: 1, width: 7, minHeight: unit[20], overflow: 'hidden' },
+  line: { flex: 1, width: 7, overflow: 'hidden' },
+  lineSegments: { position: 'absolute', top: 0, left: 0, right: 0 },
   lineSegment: {
     width: 7,
     height: 70,
